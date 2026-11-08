@@ -8,6 +8,12 @@ import {
   RotateCcw,
   Sun,
   TrendingUp,
+  Bell,
+  BellOff,
+  Repeat,
+  Radio,
+  AlarmClock,
+  Check,
 } from 'lucide-react';
 import {
   ZmanimData,
@@ -22,6 +28,13 @@ import {
   formatMinutesFromMidnight,
   HebrewMonthSolarDayPoint,
 } from '../../services/halachaService';
+import {
+  loadProximityAlertSettings,
+  saveProximityAlertSettings,
+  PROXIMITY_ALERTS_UPDATED_EVENT,
+  ProximityAlertSettings,
+  AlarmDeliveryMode,
+} from '../ZmanimProximityAlert';
 
 interface ZmanimWidgetProps {
   zmanim: ZmanimData;
@@ -49,6 +62,107 @@ export const ZmanimWidget: React.FC<ZmanimWidgetProps> = ({
   const [hoveredMonthDay, setHoveredMonthDay] = useState<number | null>(null);
   // Visual telemetry view mode: 'split' shows both Daily Arc and D3 Monthly Progression
   const [chartDisplayMode, setChartDisplayMode] = useState<'split' | 'daily' | 'monthly'>('split');
+  const [alertSettings, setAlertSettings] = useState<ProximityAlertSettings>(
+    loadProximityAlertSettings
+  );
+  const [scheduledToast, setScheduledToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    const syncAlerts = () => {
+      setAlertSettings(loadProximityAlertSettings());
+    };
+    window.addEventListener(PROXIMITY_ALERTS_UPDATED_EVENT, syncAlerts);
+    window.addEventListener('storage', syncAlerts);
+    return () => {
+      window.removeEventListener(PROXIMITY_ALERTS_UPDATED_EVENT, syncAlerts);
+      window.removeEventListener('storage', syncAlerts);
+    };
+  }, []);
+
+  const handleToggleZmanAlertRow = (e: React.MouseEvent, zmanId: string) => {
+    e.stopPropagation();
+    const current = loadProximityAlertSettings();
+    const isWatched = current.watchedIds.includes(zmanId);
+    const currentMode = current.perZmanMode[zmanId] || 'chime_and_push';
+
+    let nextWatched = [...current.watchedIds];
+    const nextModes: Record<string, AlarmDeliveryMode> = {
+      ...current.perZmanMode,
+    };
+
+    if (!isWatched) {
+      nextWatched.push(zmanId);
+      nextModes[zmanId] = 'chime_and_push';
+    } else if (currentMode === 'chime_and_push') {
+      nextModes[zmanId] = 'silent_recurring';
+    } else if (currentMode === 'silent_recurring') {
+      nextModes[zmanId] = 'browser_push';
+    } else {
+      nextWatched = nextWatched.filter((id) => id !== zmanId);
+    }
+
+    const updated: ProximityAlertSettings = {
+      ...current,
+      watchedIds: nextWatched,
+      perZmanMode: nextModes,
+    };
+    setAlertSettings(updated);
+    saveProximityAlertSettings(updated, true);
+  };
+
+  const handleQuickScheduleDavening = (
+    item: ZmanItem,
+    mode: AlarmDeliveryMode,
+    offsetMin = -15
+  ) => {
+    const current = loadProximityAlertSettings();
+    const category =
+      item.category === 'evening'
+        ? 'maariv'
+        : item.category === 'afternoon'
+        ? 'mincha'
+        : item.id.includes('shema')
+        ? 'shema'
+        : 'shacharit';
+
+    const label = `${
+      category === 'maariv'
+        ? 'Maariv'
+        : category === 'mincha'
+        ? 'Mincha'
+        : category === 'shema'
+        ? 'Kriyat Shema'
+        : 'Shacharit'
+    } (${Math.abs(offsetMin)}m before ${item.titleEn})`;
+
+    const updated: ProximityAlertSettings = {
+      ...current,
+      enabled: true,
+      customReminders: [
+        {
+          id: `daven-${Date.now()}`,
+          label,
+          category,
+          scheduleType: 'zman_offset',
+          zmanId: item.id,
+          offsetMinutes: offsetMin,
+          mode,
+          repeatPulseMinutes: 3,
+          recurrenceDays: [0, 1, 2, 3, 4, 5, 6],
+          enabled: true,
+        },
+        ...current.customReminders,
+      ],
+    };
+    setAlertSettings(updated);
+    saveProximityAlertSettings(updated, true);
+    setScheduledToast(
+      `Scheduled ${
+        mode === 'silent_recurring' ? 'Recurring Silent Alarm' : 'Push Reminder'
+      }: ${label}`
+    );
+    setTimeout(() => setScheduledToast(null), 3500);
+  };
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -1648,16 +1762,27 @@ export const ZmanimWidget: React.FC<ZmanimWidgetProps> = ({
             const isPast = isSelectedToday && item.time.getTime() < now.getTime();
             const isNext = isSelectedToday && nextZman?.id === item.id;
             const isSelected = activeZmanDetail?.id === item.id;
+            const isWatched = alertSettings.watchedIds.includes(item.id);
+            const zmanMode =
+              alertSettings.perZmanMode[item.id] || 'chime_and_push';
 
             return (
-              <button
+              <div
                 key={item.id}
-                type="button"
+                role="button"
+                tabIndex={0}
                 onClick={() => {
                   setSelectedZmanId(item.id);
                   setScrubProgress(getNormalizedTimeT(item.time));
                 }}
-                className={`w-full flex items-center justify-between py-2 px-2.5 rounded-lg text-left transition-colors border ${
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedZmanId(item.id);
+                    setScrubProgress(getNormalizedTimeT(item.time));
+                  }
+                }}
+                className={`w-full flex items-center justify-between py-2 px-2.5 rounded-lg text-left transition-colors border cursor-pointer ${
                   isSelected
                     ? 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-300/80 dark:border-amber-800/70'
                     : isNext
@@ -1665,7 +1790,7 @@ export const ZmanimWidget: React.FC<ZmanimWidgetProps> = ({
                     : 'border-transparent hover:bg-stone-100/60 dark:hover:bg-stone-800/40'
                 }`}
               >
-                <div className="min-w-0 pr-2">
+                <div className="min-w-0 pr-2 flex-1">
                   <div className="flex items-center gap-2">
                     <span
                       className={`text-sm font-medium truncate ${
@@ -1685,53 +1810,138 @@ export const ZmanimWidget: React.FC<ZmanimWidgetProps> = ({
                   </p>
                 </div>
 
-                <div className="text-right shrink-0">
-                  <div
-                    className={`text-sm font-mono tabular-nums font-semibold ${
-                      isNext
-                        ? 'text-amber-700 dark:text-amber-400'
-                        : isPast && !isSelected
-                        ? 'text-stone-500 dark:text-stone-400'
-                        : 'text-stone-900 dark:text-stone-100'
+                <div className="flex items-center gap-2 shrink-0">
+                  {/* Per-Zman Alert & Silent Alarm Mode Cycle Button */}
+                  <button
+                    type="button"
+                    onClick={(e) => handleToggleZmanAlertRow(e, item.id)}
+                    title={
+                      !isWatched
+                        ? `Enable ${alertSettings.leadMinutes}m alert for ${item.titleEn}`
+                        : zmanMode === 'silent_recurring'
+                        ? `${item.titleEn}: Recurring Silent Alarm active (click for Browser Push)`
+                        : zmanMode === 'browser_push'
+                        ? `${item.titleEn}: Browser Push active (click to turn off)`
+                        : `${item.titleEn}: Chime + Push active (click for Recurring Silent Alarm)`
+                    }
+                    className={`p-1.5 rounded-md border text-[10px] font-mono inline-flex items-center gap-1 transition-colors ${
+                      !isWatched
+                        ? 'border-transparent text-stone-400 hover:text-stone-600 dark:hover:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800'
+                        : zmanMode === 'silent_recurring'
+                        ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-300/70 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300'
+                        : zmanMode === 'browser_push'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300/70 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-amber-50 dark:bg-amber-950/50 border-amber-300/60 dark:border-amber-800/70 text-amber-800 dark:text-amber-300'
                     }`}
                   >
-                    {item.formattedTime}
-                  </div>
-                  <div className="text-[10px] text-stone-400 dark:text-stone-500">
-                    {isNext ? 'Next Zman' : isPast ? 'Passed' : 'Upcoming'}
+                    {!isWatched ? (
+                      <BellOff className="w-3 h-3" />
+                    ) : zmanMode === 'silent_recurring' ? (
+                      <>
+                        <Repeat className="w-3 h-3" />
+                        <span className="hidden sm:inline">Silent</span>
+                      </>
+                    ) : zmanMode === 'browser_push' ? (
+                      <>
+                        <Radio className="w-3 h-3" />
+                        <span className="hidden sm:inline">Push</span>
+                      </>
+                    ) : (
+                      <Bell className="w-3 h-3" />
+                    )}
+                  </button>
+
+                  <div className="text-right">
+                    <div
+                      className={`text-sm font-mono tabular-nums font-semibold ${
+                        isNext
+                          ? 'text-amber-700 dark:text-amber-400'
+                          : isPast && !isSelected
+                          ? 'text-stone-500 dark:text-stone-400'
+                          : 'text-stone-900 dark:text-stone-100'
+                      }`}
+                    >
+                      {item.formattedTime}
+                    </div>
+                    <div className="text-[10px] text-stone-400 dark:text-stone-500">
+                      {isNext ? 'Next Zman' : isPast ? 'Passed' : 'Upcoming'}
+                    </div>
                   </div>
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
       </div>
 
-      {/* Selected Zman Halachic Inspector Footer */}
+      {/* Selected Zman Halachic Inspector Footer + Quick Custom Davening Alarm Scheduler */}
       {activeZmanDetail && (
         <div className="mt-4 pt-3 border-t border-stone-200/80 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600 dark:text-stone-400">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             <Info className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
-            <span>
+            <span className="truncate">
               <strong className="text-stone-900 dark:text-stone-200 font-medium">
                 {activeZmanDetail.titleEn} ({activeZmanDetail.formattedTime}):
               </strong>{' '}
               {activeZmanDetail.halachicNote}
             </span>
           </div>
-          {(!isSelectedToday || scrubProgress !== null) && (
-            <button
-              type="button"
-              onClick={() => {
-                setScrubProgress(null);
-                onChangeDate(new Date());
-              }}
-              className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 hover:underline font-medium whitespace-nowrap shrink-0"
-            >
-              <RotateCcw className="w-3 h-3" />
-              Return to Live Now
-            </button>
-          )}
+
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            {scheduledToast ? (
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-[11px] font-medium">
+                <Check className="w-3 h-3" />
+                {scheduledToast}
+              </span>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleQuickScheduleDavening(
+                      activeZmanDetail,
+                      'silent_recurring',
+                      -15
+                    )
+                  }
+                  title={`Schedule a recurring silent alarm 15 minutes before ${activeZmanDetail.titleEn}`}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-300 text-[11px] font-medium transition-colors"
+                >
+                  <Repeat className="w-3 h-3" />
+                  <span>+15m Silent Alarm</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleQuickScheduleDavening(
+                      activeZmanDetail,
+                      'browser_push',
+                      -15
+                    )
+                  }
+                  title={`Schedule a browser push davening reminder 15 minutes before ${activeZmanDetail.titleEn}`}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-[11px] font-medium transition-colors"
+                >
+                  <AlarmClock className="w-3 h-3" />
+                  <span>+15m Push Reminder</span>
+                </button>
+              </>
+            )}
+
+            {(!isSelectedToday || scrubProgress !== null) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setScrubProgress(null);
+                  onChangeDate(new Date());
+                }}
+                className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 hover:underline font-medium whitespace-nowrap shrink-0 ml-1"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Return to Live Now
+              </button>
+            )}
+          </div>
         </div>
       )}
     </div>

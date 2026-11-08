@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Bookmark,
   Calendar,
@@ -15,8 +15,11 @@ import {
   FileText,
   Globe,
   Heart,
+  Mic,
+  MicOff,
   Plus,
   RotateCcw,
+  Search,
   Sparkles,
   Trash2,
   X,
@@ -34,6 +37,7 @@ import {
   getHebrewDateStrings,
   buildHebrewMonthGrid,
 } from '../../services/halachaService';
+import { useLanguage } from '../LanguageControl';
 
 // 1. EREV SHABBAT PREPARATION CHECKLIST WIDGET
 interface PrepCheckItem {
@@ -527,6 +531,162 @@ const CATEGORY_META: Record<
   },
 };
 
+export type VoiceDictationLocale =
+  | 'en-US'
+  | 'he-IL'
+  | 'fr-FR'
+  | 'es-ES'
+  | 'ru-RU'
+  | 'pt-BR'
+  | 'de-DE';
+
+export const VOICE_LANGUAGE_OPTIONS: {
+  code: VoiceDictationLocale;
+  shortLabel: string;
+  badgeLabel: string;
+  listeningPrompt: string;
+  placeholderPrompt: string;
+}[] = [
+  {
+    code: 'en-US',
+    shortLabel: 'EN · English',
+    badgeLabel: 'EN',
+    listeningPrompt:
+      'Listening in English... Speak your kavanah or reminder (auto-saves hands-free)',
+    placeholderPrompt: 'Listening (English)... speak your kavanah or reminder...',
+  },
+  {
+    code: 'he-IL',
+    shortLabel: 'עב · עברית (Hebrew)',
+    badgeLabel: 'עב',
+    listeningPrompt: 'מקשיב בעברית... הכתיבו כוונה או תזכורת',
+    placeholderPrompt: 'מקשיב בעברית... הכתיבו כוונה או תזכורת...',
+  },
+  {
+    code: 'fr-FR',
+    shortLabel: 'FR · Français (French)',
+    badgeLabel: 'FR',
+    listeningPrompt:
+      'Écoute en français... Dictez votre kavana ou rappel (enregistrement auto)',
+    placeholderPrompt: 'Écoute (Français)... dictez votre kavana ou rappel...',
+  },
+  {
+    code: 'es-ES',
+    shortLabel: 'ES · Español (Spanish)',
+    badgeLabel: 'ES',
+    listeningPrompt:
+      'Escuchando en español... Dicte su kavaná o recordatorio (guardado auto)',
+    placeholderPrompt: 'Escuchando (Español)... dicte su kavaná o recordatorio...',
+  },
+  {
+    code: 'ru-RU',
+    shortLabel: 'RU · Русский (Russian)',
+    badgeLabel: 'RU',
+    listeningPrompt:
+      'Слушаю на русском... Продиктуйте кавану или напоминание',
+    placeholderPrompt: 'Слушаю (Русский)... продиктуйте кавану или напоминание...',
+  },
+  {
+    code: 'pt-BR',
+    shortLabel: 'PT · Português (Portuguese)',
+    badgeLabel: 'PT',
+    listeningPrompt:
+      'Ouvindo em português... Dite sua kavaná ou lembrete',
+    placeholderPrompt: 'Ouvindo (Português)... dite sua kavaná ou lembrete...',
+  },
+  {
+    code: 'de-DE',
+    shortLabel: 'DE · Deutsch / ייִדיש',
+    badgeLabel: 'DE',
+    listeningPrompt:
+      'Hört zu... Sprechen Sie Ihre Kawana oder Erinnerung',
+    placeholderPrompt: 'Hört zu... sprechen Sie Ihre Kawana oder Erinnerung...',
+  },
+];
+
+const NOTES_UI_COPY = {
+  en: {
+    subtitle: 'Date-Synced Sanctuary',
+    title: 'Kavanot & Date Reminders · רשימות ותזכורות',
+    tabEntry: 'Entry',
+    tabDates: 'Dates',
+    tabNames: 'Names',
+    searchPlaceholder:
+      'Search saved kavanot, reminders, or notes by keyword...',
+    matchSingular: 'match',
+    matchPlural: 'matches',
+    notesFor: 'Notes for',
+    scratchpadLabel: 'Daily Kavanot, Thoughts & Notes',
+    dictateNote: 'Dictate Note',
+    stopDictation: 'Stop',
+    inputPlaceholderPrefix: 'Add or dictate kavanah for',
+    saveBtn: 'Save',
+    targetDate: 'Target Date:',
+    handsFreeSave: 'Hands-free save:',
+    voiceLangTitle: 'Select voice dictation language (English & other languages)',
+  },
+  fr: {
+    subtitle: 'Sanctuaire Synchronisé par Date',
+    title: 'Kavanot & Rappels · רשימות ותזכורות',
+    tabEntry: 'Note',
+    tabDates: 'Dates',
+    tabNames: 'Noms',
+    searchPlaceholder:
+      'Rechercher dans vos kavanot, rappels ou notes par mot-clé...',
+    matchSingular: 'résultat',
+    matchPlural: 'résultats',
+    notesFor: 'Notes pour',
+    scratchpadLabel: 'Kavanot Quotidiennes, Pensées & Notes',
+    dictateNote: 'Dicter',
+    stopDictation: 'Arrêter',
+    inputPlaceholderPrefix: 'Ajouter ou dicter une kavana pour le',
+    saveBtn: 'Enregistrer',
+    targetDate: 'Date cible :',
+    handsFreeSave: 'Sauvegarde vocale :',
+    voiceLangTitle: 'Choisir la langue de dictée vocale (Anglais, Hébreu, Français...)',
+  },
+  es: {
+    subtitle: 'Santuario Sincronizado por Fecha',
+    title: 'Kavanot y Recordatorios · רשימות ותזכורות',
+    tabEntry: 'Entrada',
+    tabDates: 'Fechas',
+    tabNames: 'Nombres',
+    searchPlaceholder:
+      'Buscar kavanot, recordatorios o notas guardadas por palabra clave...',
+    matchSingular: 'coincidencia',
+    matchPlural: 'coincidencias',
+    notesFor: 'Notas para',
+    scratchpadLabel: 'Kavanot Diarias, Pensamientos y Notas',
+    dictateNote: 'Dictar Nota',
+    stopDictation: 'Detener',
+    inputPlaceholderPrefix: 'Añadir o dictar kavaná para',
+    saveBtn: 'Guardar',
+    targetDate: 'Fecha destino:',
+    handsFreeSave: 'Guardado manos libres:',
+    voiceLangTitle: 'Seleccionar idioma de dictado por voz (Inglés, Hebreo, Español...)',
+  },
+  ru: {
+    subtitle: 'Календарь заметок и каванот',
+    title: 'Каванот и напоминания · רשימות ותזכורות',
+    tabEntry: 'Запись',
+    tabDates: 'Даты',
+    tabNames: 'Имена',
+    searchPlaceholder:
+      'Поиск по сохраненным каванот, напоминаниям и заметкам...',
+    matchSingular: 'совпадение',
+    matchPlural: 'совпадений',
+    notesFor: 'Заметки на',
+    scratchpadLabel: 'Ежедневные каванот, мысли и заметки',
+    dictateNote: 'Диктовать',
+    stopDictation: 'Стоп',
+    inputPlaceholderPrefix: 'Добавить или надиктовать кавану на',
+    saveBtn: 'Сохранить',
+    targetDate: 'Дата:',
+    handsFreeSave: 'Автосохранение голоса:',
+    voiceLangTitle: 'Язык голосового ввода (Английский, Иврит, Русский и др.)',
+  },
+};
+
 interface NotesWidgetProps {
   selectedDate?: Date;
   onChangeDate?: (next: Date) => void;
@@ -536,6 +696,8 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
   selectedDate: propSelectedDate,
   onChangeDate,
 }) => {
+  const { lang } = useLanguage();
+  const ui = NOTES_UI_COPY[lang] || NOTES_UI_COPY.en;
   const [internalDate, setInternalDate] = useState<Date>(() => new Date());
   const activeDate = propSelectedDate || internalDate;
   const activeDateKey = useMemo(() => toDateKey(activeDate), [activeDate]);
@@ -786,50 +948,256 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
     });
   };
 
+  // Search filter state for filtering displayed notes & kavanot by keyword
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const normalizedQuery = useMemo(
+    () => searchQuery.trim().toLowerCase(),
+    [searchQuery]
+  );
+
+  // Voice-to-text (Web Speech API) state supporting English, Hebrew, French, Spanish, Russian, Portuguese, German/Yiddish
+  const [isDictating, setIsDictating] = useState<boolean>(false);
+  const [dictateTarget, setDictateTarget] = useState<'item' | 'scratchpad'>('item');
+  const [voiceLang, setVoiceLang] = useState<VoiceDictationLocale>(() => {
+    if (lang === 'fr') return 'fr-FR';
+    if (lang === 'es') return 'es-ES';
+    if (lang === 'ru') return 'ru-RU';
+    return 'en-US';
+  });
+  const [autoSaveDictation, setAutoSaveDictation] = useState<boolean>(true);
+  const [voiceStatusMsg, setVoiceStatusMsg] = useState<string | null>(null);
+  const recognitionRef = useRef<any>(null);
+
+  // Sync default voice recognition language when global app language changes
+  useEffect(() => {
+    if (lang === 'fr') setVoiceLang('fr-FR');
+    else if (lang === 'es') setVoiceLang('es-ES');
+    else if (lang === 'ru') setVoiceLang('ru-RU');
+    else setVoiceLang('en-US');
+  }, [lang]);
+
+  const currentVoiceLangMeta = useMemo(
+    () =>
+      VOICE_LANGUAGE_OPTIONS.find((opt) => opt.code === voiceLang) ||
+      VOICE_LANGUAGE_OPTIONS[0],
+    [voiceLang]
+  );
+
+  const saveKavanahItemDirect = useCallback(
+    (rawText: string, categoryOverride?: DateKavanahItem['category']) => {
+      const cleaned = rawText.trim();
+      if (!cleaned) return;
+
+      const saveKey = targetDateInput || activeDateKey;
+      const newItem: DateKavanahItem = {
+        id: `kav-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        text: cleaned,
+        category: categoryOverride || newItemCategory,
+        completed: false,
+      };
+
+      setDateNotesMap((prev) => {
+        const existing = prev[saveKey] || {
+          dateKey: saveKey,
+          scratchpad: '',
+          items: [],
+          updatedAt: new Date().toISOString(),
+        };
+        return {
+          ...prev,
+          [saveKey]: {
+            ...existing,
+            items: [...existing.items, newItem],
+            updatedAt: new Date().toISOString(),
+          },
+        };
+      });
+
+      setNewItemText('');
+
+      if (saveKey !== activeDateKey) {
+        if (onChangeDate) {
+          onChangeDate(parseDateKey(saveKey));
+        } else {
+          setInternalDate(parseDateKey(saveKey));
+        }
+      }
+    },
+    [targetDateInput, activeDateKey, newItemCategory, onChangeDate]
+  );
+
+  const stopVoiceDictation = useCallback(() => {
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+    }
+    setIsDictating(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, []);
+
+  const startVoiceDictation = useCallback(
+    (target: 'item' | 'scratchpad' = 'item') => {
+      const SpeechRec =
+        (window as any).SpeechRecognition ||
+        (window as any).webkitSpeechRecognition;
+
+      if (!SpeechRec) {
+        setVoiceStatusMsg(
+          'Web Speech API is not supported in this browser. Please type your kavanah or reminder directly.'
+        );
+        return;
+      }
+
+      if (isDictating) {
+        stopVoiceDictation();
+        setVoiceStatusMsg(null);
+        return;
+      }
+
+      stopVoiceDictation();
+      setDictateTarget(target);
+
+      try {
+        const recognition = new SpeechRec();
+        recognition.lang = voiceLang;
+        recognition.continuous = false;
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
+
+        const baseItemText = target === 'item' ? newItemText.trim() : '';
+        const baseScratchpad =
+          target === 'scratchpad' ? currentRecord.scratchpad : '';
+
+        recognition.onstart = () => {
+          setIsDictating(true);
+          setVoiceStatusMsg(currentVoiceLangMeta.listeningPrompt);
+        };
+
+        recognition.onresult = (event: any) => {
+          let interim = '';
+          let finalTranscript = '';
+
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const piece = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+              finalTranscript += piece;
+            } else {
+              interim += piece;
+            }
+          }
+
+          const spoken = (finalTranscript || interim).trim();
+          if (!spoken) return;
+
+          if (target === 'item') {
+            const combined = baseItemText ? `${baseItemText} ${spoken}` : spoken;
+            setNewItemText(combined);
+
+            if (finalTranscript.trim()) {
+              // Strip optional trailing voice save commands across languages
+              const cleanedFinal = combined
+                .replace(
+                  /\b(save note|save kavanah|save reminder|enregistrer|guardar|сохранить|שמור)\s*$/i,
+                  ''
+                )
+                .trim();
+
+              if (autoSaveDictation && cleanedFinal) {
+                saveKavanahItemDirect(cleanedFinal);
+                setVoiceStatusMsg(
+                  `✓ [${currentVoiceLangMeta.badgeLabel}] "${cleanedFinal}"`
+                );
+              } else {
+                setNewItemText(cleanedFinal || combined);
+                setVoiceStatusMsg(
+                  `Dictated (${currentVoiceLangMeta.badgeLabel}): "${
+                    cleanedFinal || combined
+                  }"`
+                );
+              }
+            }
+          } else {
+            const separator =
+              baseScratchpad && !baseScratchpad.endsWith('\n') ? '\n• ' : '• ';
+            const nextScratch = baseScratchpad
+              ? `${baseScratchpad}${separator}${spoken}`
+              : `• ${spoken}`;
+            updateCurrentScratchpad(nextScratch);
+            if (finalTranscript.trim()) {
+              setVoiceStatusMsg(
+                `✓ Added dictated thought (${currentVoiceLangMeta.badgeLabel}) to scratchpad.`
+              );
+            }
+          }
+        };
+
+        recognition.onerror = (event: any) => {
+          setIsDictating(false);
+          if (event?.error === 'not-allowed') {
+            setVoiceStatusMsg(
+              'Microphone permission was denied. Allow microphone access to dictate hands-free.'
+            );
+          } else if (event?.error === 'no-speech') {
+            setVoiceStatusMsg('No speech detected. Click the mic to try again.');
+          } else {
+            setVoiceStatusMsg('Voice dictation paused. Click the mic to retry.');
+          }
+        };
+
+        recognition.onend = () => {
+          setIsDictating(false);
+          recognitionRef.current = null;
+        };
+
+        recognitionRef.current = recognition;
+        recognition.start();
+      } catch {
+        setIsDictating(false);
+        setVoiceStatusMsg('Unable to start Web Speech API in this context.');
+      }
+    },
+    [
+      isDictating,
+      stopVoiceDictation,
+      voiceLang,
+      currentVoiceLangMeta,
+      newItemText,
+      currentRecord.scratchpad,
+      autoSaveDictation,
+      saveKavanahItemDirect,
+    ]
+  );
+
   const handleAddKavanahItem = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newItemText.trim()) return;
-
-    const saveKey = targetDateInput || activeDateKey;
-    const newItem: DateKavanahItem = {
-      id: `kav-${Date.now()}`,
-      text: newItemText.trim(),
-      category: newItemCategory,
-      completed: false,
-    };
-
-    setDateNotesMap((prev) => {
-      const existing = prev[saveKey] || {
-        dateKey: saveKey,
-        scratchpad: '',
-        items: [],
-        updatedAt: new Date().toISOString(),
-      };
-      return {
-        ...prev,
-        [saveKey]: {
-          ...existing,
-          items: [...existing.items, newItem],
-          updatedAt: new Date().toISOString(),
-        },
-      };
-    });
-
-    setNewItemText('');
-
-    // If user scheduled the item for a different date, jump to that date so they see it confirmed
-    if (saveKey !== activeDateKey) {
-      handleDateChange(parseDateKey(saveKey));
-    }
+    saveKavanahItemDirect(newItemText);
+    setVoiceStatusMsg(null);
   };
 
-  const toggleKavanahItem = (itemId: string) => {
+  const toggleKavanahItem = (itemId: string, dateKeyOverride?: string) => {
+    const key = dateKeyOverride || activeDateKey;
     setDateNotesMap((prev) => {
-      const existing = prev[activeDateKey];
+      const existing = prev[key];
       if (!existing) return prev;
       return {
         ...prev,
-        [activeDateKey]: {
+        [key]: {
           ...existing,
           items: existing.items.map((it) =>
             it.id === itemId ? { ...it, completed: !it.completed } : it
@@ -840,13 +1208,14 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
     });
   };
 
-  const deleteKavanahItem = (itemId: string) => {
+  const deleteKavanahItem = (itemId: string, dateKeyOverride?: string) => {
+    const key = dateKeyOverride || activeDateKey;
     setDateNotesMap((prev) => {
-      const existing = prev[activeDateKey];
+      const existing = prev[key];
       if (!existing) return prev;
       return {
         ...prev,
-        [activeDateKey]: {
+        [key]: {
           ...existing,
           items: existing.items.filter((it) => it.id !== itemId),
           updatedAt: new Date().toISOString(),
@@ -865,6 +1234,106 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
       )
       .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
   }, [dateNotesMap]);
+
+  // Filtered reminders for the currently active date
+  const filteredCurrentItems = useMemo(() => {
+    if (!normalizedQuery) return currentRecord.items;
+    return currentRecord.items.filter((item) => {
+      const meta = CATEGORY_META[item.category] || CATEGORY_META.kavanah;
+      return (
+        item.text.toLowerCase().includes(normalizedQuery) ||
+        meta.label.toLowerCase().includes(normalizedQuery) ||
+        meta.hebrew.includes(normalizedQuery)
+      );
+    });
+  }, [currentRecord.items, normalizedQuery]);
+
+  // Does current date's scratchpad match the search query?
+  const currentScratchpadMatches = useMemo(() => {
+    if (!normalizedQuery) return true;
+    return currentRecord.scratchpad.toLowerCase().includes(normalizedQuery);
+  }, [currentRecord.scratchpad, normalizedQuery]);
+
+  // Filtered saved date entries across all dates when searching by keyword
+  const filteredSavedDateEntries = useMemo(() => {
+    if (!normalizedQuery) return savedDateEntries;
+    return savedDateEntries.filter((entry) => {
+      const entryDate = parseDateKey(entry.dateKey);
+      const heb = getHebrewDateStrings(entryDate);
+      const gregLabel = entryDate
+        .toLocaleDateString('en-US', {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        })
+        .toLowerCase();
+
+      const matchesDate =
+        entry.dateKey.includes(normalizedQuery) ||
+        gregLabel.includes(normalizedQuery) ||
+        heb.he.includes(normalizedQuery) ||
+        heb.en.toLowerCase().includes(normalizedQuery);
+
+      const matchesScratchpad =
+        entry.scratchpad &&
+        entry.scratchpad.toLowerCase().includes(normalizedQuery);
+
+      const matchesItems =
+        entry.items &&
+        entry.items.some((it) => {
+          const meta = CATEGORY_META[it.category] || CATEGORY_META.kavanah;
+          return (
+            it.text.toLowerCase().includes(normalizedQuery) ||
+            meta.label.toLowerCase().includes(normalizedQuery) ||
+            meta.hebrew.includes(normalizedQuery)
+          );
+        });
+
+      return Boolean(matchesDate || matchesScratchpad || matchesItems);
+    });
+  }, [savedDateEntries, normalizedQuery]);
+
+  // Cross-date item & scratchpad matches (from dates other than activeDateKey) to surface when searching on the Entry tab
+  const otherDatesSearchMatches = useMemo(() => {
+    if (!normalizedQuery) return [];
+    return filteredSavedDateEntries.filter((e) => e.dateKey !== activeDateKey);
+  }, [filteredSavedDateEntries, normalizedQuery, activeDateKey]);
+
+  // Filtered Refuah list when searching by keyword
+  const filteredRefuahList = useMemo(() => {
+    if (!normalizedQuery) return refuahList;
+    return refuahList.filter(
+      (r) =>
+        r.nameEn.toLowerCase().includes(normalizedQuery) ||
+        r.nameHe.toLowerCase().includes(normalizedQuery) ||
+        (r.note && r.note.toLowerCase().includes(normalizedQuery))
+    );
+  }, [refuahList, normalizedQuery]);
+
+  // Total match count for search badge
+  const totalSearchMatchesCount = useMemo(() => {
+    if (!normalizedQuery) return 0;
+    if (activeTab === 'refuah') return filteredRefuahList.length;
+    if (activeTab === 'dates') return filteredSavedDateEntries.length;
+    let count = filteredCurrentItems.length;
+    if (
+      currentRecord.scratchpad.trim() &&
+      currentRecord.scratchpad.toLowerCase().includes(normalizedQuery)
+    ) {
+      count += 1;
+    }
+    count += otherDatesSearchMatches.length;
+    return count;
+  }, [
+    normalizedQuery,
+    activeTab,
+    filteredRefuahList.length,
+    filteredSavedDateEntries.length,
+    filteredCurrentItems.length,
+    currentRecord.scratchpad,
+    otherDatesSearchMatches.length,
+  ]);
 
   const futureSavedCount = useMemo(
     () => savedDateEntries.filter((e) => e.dateKey > todayKey).length,
@@ -894,14 +1363,14 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
         <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-stone-200/80 dark:border-stone-800">
           <div>
             <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400">
-              <span>Date-Synced Sanctuary</span>
+              <span>{ui.subtitle}</span>
               <span aria-hidden="true">·</span>
               <span className="text-amber-700 dark:text-amber-400 font-medium">
                 {hebrewDateStrings.he}
               </span>
             </div>
             <h2 className="text-lg font-semibold tracking-tight text-stone-900 dark:text-stone-100 mt-0.5">
-              Kavanot & Date Reminders · רשימות ותזכורות
+              {ui.title}
             </h2>
           </div>
 
@@ -915,7 +1384,7 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
                   : 'text-stone-500 dark:text-stone-400'
               }`}
             >
-              Entry
+              {ui.tabEntry}
             </button>
             <button
               type="button"
@@ -926,7 +1395,7 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
                   : 'text-stone-500 dark:text-stone-400'
               }`}
             >
-              <span>Dates</span>
+              <span>{ui.tabDates}</span>
               <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300">
                 {savedDateEntries.length}
               </span>
@@ -940,7 +1409,7 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
                   : 'text-stone-500 dark:text-stone-400'
               }`}
             >
-              Names ({refuahList.length})
+              {ui.tabNames} ({refuahList.length})
             </button>
           </div>
         </div>
@@ -1229,6 +1698,39 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
           )}
         </div>
 
+        {/* KEYWORD SEARCH INPUT FIELD TO FILTER DISPLAYED NOTES & KAVANOT */}
+        <div className="mt-2 relative flex items-center">
+          <Search className="w-3.5 h-3.5 text-stone-400 dark:text-stone-500 absolute left-2.5 pointer-events-none" />
+          <input
+            id="notes-search-input"
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={ui.searchPlaceholder}
+            aria-label={ui.searchPlaceholder}
+            className="w-full text-xs pl-8 pr-24 py-1.5 rounded-lg bg-stone-50 dark:bg-stone-800/80 border border-stone-200/80 dark:border-stone-700/80 text-stone-800 dark:text-stone-200 placeholder:text-stone-400 focus:outline-none focus:border-amber-600 transition-colors"
+          />
+          {searchQuery && (
+            <div className="absolute right-1.5 flex items-center gap-1">
+              <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-amber-100/90 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300">
+                {totalSearchMatchesCount}{' '}
+                {totalSearchMatchesCount === 1
+                  ? ui.matchSingular
+                  : ui.matchPlural}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                title="Clear search filter"
+                aria-label="Clear search filter"
+                className="p-0.5 rounded text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+
         {/* TAB 1: DATE-SPECIFIC NOTES & REMINDERS */}
         {activeTab === 'notes' && (
           <div className="mt-2.5 space-y-2.5">
@@ -1239,7 +1741,7 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
                 <div>
                   <div className="text-xs font-semibold text-stone-900 dark:text-stone-100 flex items-center gap-1.5 flex-wrap">
                     <span>
-                      Notes for{' '}
+                      {ui.notesFor}{' '}
                       {activeDate.toLocaleDateString('en-US', {
                         weekday: 'long',
                         month: 'short',
@@ -1273,69 +1775,139 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
               </div>
             </div>
 
-            {/* Structured Kavanot / Reminders for activeDate */}
+            {/* Structured Kavanot / Reminders for activeDate (filtered by searchQuery) */}
             {currentRecord.items.length > 0 && (
               <div className="space-y-1.5 max-h-36 overflow-y-auto pr-0.5">
                 <div className="text-[11px] font-medium text-stone-500 dark:text-stone-400 flex items-center justify-between">
-                  <span>Reminders for this date ({currentRecord.items.length})</span>
+                  <span>
+                    {normalizedQuery
+                      ? `Matching reminders for this date (${filteredCurrentItems.length}/${currentRecord.items.length})`
+                      : `Reminders for this date (${currentRecord.items.length})`}
+                  </span>
                   <span className="text-[10px] font-mono text-stone-400">
                     {currentRecord.items.filter((i) => i.completed).length}/
                     {currentRecord.items.length} done
                   </span>
                 </div>
-                {currentRecord.items.map((item) => {
-                  const meta =
-                    CATEGORY_META[item.category] || CATEGORY_META.kavanah;
-                  return (
-                    <div
-                      key={item.id}
-                      className="p-2 rounded-lg bg-stone-50/90 dark:bg-stone-800/50 border border-stone-200/70 dark:border-stone-800 flex items-start justify-between gap-2 text-xs"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => toggleKavanahItem(item.id)}
-                        className="flex items-start gap-2 text-left flex-1 min-w-0 group"
-                      >
-                        <span
-                          className={`mt-0.5 w-4 h-4 rounded flex items-center justify-center border transition-colors shrink-0 ${
-                            item.completed
-                              ? 'bg-amber-700 border-amber-700 text-white dark:bg-amber-500 dark:border-amber-500 dark:text-stone-950'
-                              : 'border-stone-300 dark:border-stone-700 group-hover:border-amber-600'
-                          }`}
-                        >
-                          {item.completed && (
-                            <Check className="w-2.5 h-2.5 stroke-[3]" />
-                          )}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <span
-                            className={`block leading-snug ${
-                              item.completed
-                                ? 'line-through text-stone-400 dark:text-stone-500'
-                                : 'text-stone-800 dark:text-stone-200 font-medium'
-                            }`}
-                          >
-                            {item.text}
-                          </span>
-                        </div>
-                      </button>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span
-                          className={`px-1.5 py-0.5 text-[10px] font-medium rounded border ${meta.badgeClass}`}
-                        >
-                          {meta.label}
-                        </span>
+                {filteredCurrentItems.length === 0 ? (
+                  <div className="p-2 rounded-lg bg-stone-50/70 dark:bg-stone-800/30 border border-dashed border-stone-200 dark:border-stone-800 text-[11px] text-stone-500 dark:text-stone-400 text-center">
+                    No reminders on {activeDateKey} match &ldquo;{searchQuery}&rdquo;.
+                  </div>
+                ) : (
+                  filteredCurrentItems.map((item) => {
+                    const meta =
+                      CATEGORY_META[item.category] || CATEGORY_META.kavanah;
+                    return (
+                      <div
+                        key={item.id}
+                        className="p-2 rounded-lg bg-stone-50/90 dark:bg-stone-800/50 border border-stone-200/70 dark:border-stone-800 flex items-start justify-between gap-2 text-xs"
+                      >
                         <button
                           type="button"
-                          onClick={() => deleteKavanahItem(item.id)}
-                          title="Delete reminder"
-                          className="text-stone-400 hover:text-rose-600 transition-colors p-0.5"
+                          onClick={() => toggleKavanahItem(item.id)}
+                          className="flex items-start gap-2 text-left flex-1 min-w-0 group"
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <span
+                            className={`mt-0.5 w-4 h-4 rounded flex items-center justify-center border transition-colors shrink-0 ${
+                              item.completed
+                                ? 'bg-amber-700 border-amber-700 text-white dark:bg-amber-500 dark:border-amber-500 dark:text-stone-950'
+                                : 'border-stone-300 dark:border-stone-700 group-hover:border-amber-600'
+                            }`}
+                          >
+                            {item.completed && (
+                              <Check className="w-2.5 h-2.5 stroke-[3]" />
+                            )}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <span
+                              className={`block leading-snug ${
+                                item.completed
+                                  ? 'line-through text-stone-400 dark:text-stone-500'
+                                  : 'text-stone-800 dark:text-stone-200 font-medium'
+                              }`}
+                            >
+                              {item.text}
+                            </span>
+                          </div>
                         </button>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span
+                            className={`px-1.5 py-0.5 text-[10px] font-medium rounded border ${meta.badgeClass}`}
+                          >
+                            {meta.label}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => deleteKavanahItem(item.id)}
+                            title="Delete reminder"
+                            className="text-stone-400 hover:text-rose-600 transition-colors p-0.5"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
                       </div>
-                    </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+
+            {/* Cross-Date Search Results when filtering by keyword */}
+            {normalizedQuery && otherDatesSearchMatches.length > 0 && (
+              <div className="p-2 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-800/50 space-y-1.5 max-h-36 overflow-y-auto">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center justify-between">
+                  <span>
+                    Matches Across Other Saved Dates ({otherDatesSearchMatches.length})
+                  </span>
+                  <span>Click to open date</span>
+                </div>
+                {otherDatesSearchMatches.map((entry) => {
+                  const entryDate = parseDateKey(entry.dateKey);
+                  const heb = getHebrewDateStrings(entryDate);
+                  const matchingItems = entry.items.filter((it) => {
+                    const meta =
+                      CATEGORY_META[it.category] || CATEGORY_META.kavanah;
+                    return (
+                      it.text.toLowerCase().includes(normalizedQuery) ||
+                      meta.label.toLowerCase().includes(normalizedQuery) ||
+                      meta.hebrew.includes(normalizedQuery)
+                    );
+                  });
+
+                  return (
+                    <button
+                      key={entry.dateKey}
+                      type="button"
+                      onClick={() => handleDateChange(entryDate)}
+                      className="w-full text-left p-2 rounded-lg bg-white dark:bg-stone-900/80 border border-stone-200/80 dark:border-stone-800 hover:border-amber-500 transition-colors text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-semibold text-stone-900 dark:text-stone-100 text-[11px]">
+                          {entry.dateKey} · {heb.he}
+                        </span>
+                        <span className="text-[10px] text-amber-700 dark:text-amber-400 font-mono">
+                          Jump →
+                        </span>
+                      </div>
+                      {matchingItems.map((m) => (
+                        <div
+                          key={m.id}
+                          className="text-[11px] text-stone-700 dark:text-stone-300 mt-0.5 truncate"
+                        >
+                          • {m.text}
+                        </div>
+                      ))}
+                      {entry.scratchpad &&
+                        entry.scratchpad
+                          .toLowerCase()
+                          .includes(normalizedQuery) && (
+                          <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 line-clamp-1">
+                            {entry.scratchpad.replace(/\n/g, ' ')}
+                          </div>
+                        )}
+                    </button>
                   );
                 })}
               </div>
@@ -1344,12 +1916,56 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
             {/* Date-Specific Freeform Kavanot & Scratchpad */}
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
-                <label htmlFor="notes-scratchpad-input" className="font-medium">
-                  Daily Kavanot, Thoughts & Notes
-                </label>
-                <span className="text-[10px] font-mono text-stone-400">
-                  {currentRecord.scratchpad.length} chars
-                </span>
+                <div className="flex items-center gap-2">
+                  <label htmlFor="notes-scratchpad-input" className="font-medium">
+                    {ui.scratchpadLabel}
+                  </label>
+                  {normalizedQuery &&
+                    currentRecord.scratchpad.trim().length > 0 && (
+                      <span
+                        className={`px-1.5 py-0.2 rounded text-[10px] font-medium ${
+                          currentScratchpadMatches
+                            ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                            : 'bg-stone-200/70 dark:bg-stone-800 text-stone-500'
+                        }`}
+                      >
+                        {currentScratchpadMatches
+                          ? 'Matches search'
+                          : 'No keyword match'}
+                      </span>
+                    )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => startVoiceDictation('scratchpad')}
+                    title="Dictate thought directly into scratchpad (Web Speech API)"
+                    aria-label="Dictate thought into scratchpad"
+                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors border ${
+                      isDictating && dictateTarget === 'scratchpad'
+                        ? 'bg-rose-600 text-white border-rose-600 animate-pulse'
+                        : 'bg-stone-100 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:border-amber-500'
+                    }`}
+                  >
+                    {isDictating && dictateTarget === 'scratchpad' ? (
+                      <>
+                        <MicOff className="w-2.5 h-2.5" />
+                        <span>{ui.stopDictation}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="w-2.5 h-2.5 text-amber-700 dark:text-amber-400" />
+                        <span>
+                          {ui.dictateNote} ({currentVoiceLangMeta.badgeLabel})
+                        </span>
+                      </>
+                    )}
+                  </button>
+                  <span className="text-[10px] font-mono text-stone-400">
+                    {currentRecord.scratchpad.length} chars
+                  </span>
+                </div>
               </div>
               <textarea
                 id="notes-scratchpad-input"
@@ -1360,7 +1976,13 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
                   'en-US',
                   { weekday: 'short', month: 'short', day: 'numeric' }
                 )} (${hebrewDateStrings.he})...`}
-                className="w-full text-xs leading-relaxed p-2.5 rounded-lg bg-stone-50/80 dark:bg-stone-800/50 border border-stone-200/80 dark:border-stone-800 text-stone-800 dark:text-stone-200 focus:outline-none focus:border-amber-600 resize-none"
+                className={`w-full text-xs leading-relaxed p-2.5 rounded-lg bg-stone-50/80 dark:bg-stone-800/50 border text-stone-800 dark:text-stone-200 focus:outline-none focus:border-amber-600 resize-none transition-opacity ${
+                  normalizedQuery &&
+                  !currentScratchpadMatches &&
+                  currentRecord.scratchpad.trim().length > 0
+                    ? 'opacity-45 border-stone-200/60 dark:border-stone-800'
+                    : 'border-stone-200/80 dark:border-stone-800'
+                }`}
               />
 
               {/* Quick Note Utility Actions */}
@@ -1424,13 +2046,34 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
                 No date-specific notes saved yet. Select any date from the
                 calendar selector above to add an entry!
               </div>
+            ) : filteredSavedDateEntries.length === 0 ? (
+              <div className="p-4 text-center text-xs text-stone-500 dark:text-stone-400">
+                No saved notes or reminders match &ldquo;{searchQuery}&rdquo;.
+              </div>
             ) : (
-              savedDateEntries.map((entry) => {
+              filteredSavedDateEntries.map((entry) => {
                 const entryDate = parseDateKey(entry.dateKey);
                 const heb = getHebrewDateStrings(entryDate);
                 const isSelected = entry.dateKey === activeDateKey;
                 const isEntryFuture = entry.dateKey > todayKey;
                 const isEntryToday = entry.dateKey === todayKey;
+
+                const matchingEntryItems = normalizedQuery
+                  ? entry.items.filter((it) => {
+                      const meta =
+                        CATEGORY_META[it.category] || CATEGORY_META.kavanah;
+                      return (
+                        it.text.toLowerCase().includes(normalizedQuery) ||
+                        meta.label.toLowerCase().includes(normalizedQuery) ||
+                        meta.hebrew.includes(normalizedQuery)
+                      );
+                    })
+                  : entry.items;
+
+                const displayItems =
+                  matchingEntryItems.length > 0
+                    ? matchingEntryItems
+                    : entry.items;
 
                 return (
                   <button
@@ -1470,11 +2113,11 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
                           </span>
                         )}
                       </div>
-                      {entry.items.length > 0 && (
+                      {displayItems.length > 0 && (
                         <div className="text-[11px] text-stone-600 dark:text-stone-300 mt-1 truncate">
-                          • {entry.items[0].text}
-                          {entry.items.length > 1
-                            ? ` (+${entry.items.length - 1} more)`
+                          • {displayItems[0].text}
+                          {displayItems.length > 1
+                            ? ` (+${displayItems.length - 1} more)`
                             : ''}
                         </div>
                       )}
@@ -1497,32 +2140,38 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
         {/* TAB 3: REFUAH SHELEIMAH TEFILLAH LIST */}
         {activeTab === 'refuah' && (
           <div className="mt-2 divide-y divide-stone-200/60 dark:divide-stone-800/80 max-h-56 overflow-y-auto">
-            {refuahList.map((r) => (
-              <div
-                key={r.id}
-                className="py-2 flex items-center justify-between gap-2 text-xs"
-              >
-                <div>
-                  <div className="font-semibold text-stone-900 dark:text-stone-100">
-                    {r.nameEn} · <span className="font-normal">{r.nameHe}</span>
-                  </div>
-                  <div className="text-[11px] text-stone-500 dark:text-stone-400">
-                    {r.note}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setRefuahList((prev) =>
-                      prev.filter((item) => item.id !== r.id)
-                    )
-                  }
-                  className="text-stone-400 hover:text-rose-600 transition-colors"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+            {filteredRefuahList.length === 0 ? (
+              <div className="p-4 text-center text-xs text-stone-500 dark:text-stone-400">
+                No prayer names match &ldquo;{searchQuery}&rdquo;.
               </div>
-            ))}
+            ) : (
+              filteredRefuahList.map((r) => (
+                <div
+                  key={r.id}
+                  className="py-2 flex items-center justify-between gap-2 text-xs"
+                >
+                  <div>
+                    <div className="font-semibold text-stone-900 dark:text-stone-100">
+                      {r.nameEn} · <span className="font-normal">{r.nameHe}</span>
+                    </div>
+                    <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                      {r.note}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRefuahList((prev) =>
+                        prev.filter((item) => item.id !== r.id)
+                      )
+                    }
+                    className="text-stone-400 hover:text-rose-600 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))
+            )}
           </div>
         )}
       </div>
@@ -1560,6 +2209,54 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
           onSubmit={handleAddKavanahItem}
           className="mt-3 pt-2.5 border-t border-stone-200/80 dark:border-stone-800 space-y-1.5"
         >
+          {/* Voice-to-Text Status Banner when active or after dictation */}
+          {(isDictating || voiceStatusMsg) && (
+            <div
+              className={`px-2.5 py-1.5 rounded-lg border text-[11px] flex items-center justify-between gap-2 ${
+                isDictating
+                  ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200'
+                  : 'bg-stone-50 dark:bg-stone-800/70 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 min-w-0 truncate">
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    isDictating ? 'bg-rose-500 animate-ping' : 'bg-emerald-500'
+                  }`}
+                />
+                <span className="truncate">{voiceStatusMsg}</span>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <select
+                  value={voiceLang}
+                  onChange={(e) =>
+                    setVoiceLang(e.target.value as VoiceDictationLocale)
+                  }
+                  aria-label={ui.voiceLangTitle}
+                  title={ui.voiceLangTitle}
+                  className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 focus:outline-none focus:border-amber-600"
+                >
+                  {VOICE_LANGUAGE_OPTIONS.map((opt) => (
+                    <option key={opt.code} value={opt.code}>
+                      {opt.shortLabel}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopVoiceDictation();
+                    setVoiceStatusMsg(null);
+                  }}
+                  aria-label="Dismiss voice message"
+                  className="text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 p-0.5"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="flex items-center gap-1.5">
             <select
               value={newItemCategory}
@@ -1576,28 +2273,66 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
               <option value="dvar_torah">Dvar Torah</option>
               <option value="simcha">Yahrtzeit / Simcha</option>
             </select>
-            <input
-              type="text"
-              value={newItemText}
-              onChange={(e) => setNewItemText(e.target.value)}
-              placeholder={`Add reminder specifically for ${activeDate.toLocaleDateString(
-                'en-US',
-                { month: 'short', day: 'numeric' }
-              )}...`}
-              className="flex-1 min-w-0 text-xs px-2.5 py-1.5 rounded-lg bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:border-amber-600"
-            />
+
+            {/* Input Field with Integrated Voice-to-Text Microphone Button */}
+            <div className="relative flex-1 min-w-0 flex items-center">
+              <input
+                type="text"
+                value={newItemText}
+                onChange={(e) => setNewItemText(e.target.value)}
+                placeholder={
+                  isDictating && dictateTarget === 'item'
+                    ? currentVoiceLangMeta.placeholderPrompt
+                    : `${ui.inputPlaceholderPrefix} ${activeDate.toLocaleDateString(
+                        'en-US',
+                        { month: 'short', day: 'numeric' }
+                      )}...`
+                }
+                className={`w-full text-xs pl-2.5 pr-8 py-1.5 rounded-lg bg-stone-50 dark:bg-stone-800 border text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none transition-colors ${
+                  isDictating && dictateTarget === 'item'
+                    ? 'border-amber-500 ring-1 ring-amber-500/30 bg-amber-50/30 dark:bg-amber-950/20'
+                    : 'border-stone-200 dark:border-stone-700 focus:border-amber-600'
+                }`}
+              />
+              <button
+                type="button"
+                onClick={() => startVoiceDictation('item')}
+                title={
+                  isDictating && dictateTarget === 'item'
+                    ? 'Stop voice dictation'
+                    : `Dictate kavanah or thought with voice-to-text (${currentVoiceLangMeta.shortLabel})`
+                }
+                aria-label={
+                  isDictating && dictateTarget === 'item'
+                    ? 'Stop voice dictation'
+                    : 'Voice-to-text dictation'
+                }
+                className={`absolute right-1.5 p-1 rounded-md transition-colors ${
+                  isDictating && dictateTarget === 'item'
+                    ? 'bg-rose-600 text-white animate-pulse'
+                    : 'text-stone-500 dark:text-stone-400 hover:text-amber-700 dark:hover:text-amber-400 hover:bg-stone-200/60 dark:hover:bg-stone-700/60'
+                }`}
+              >
+                {isDictating && dictateTarget === 'item' ? (
+                  <MicOff className="w-3.5 h-3.5" />
+                ) : (
+                  <Mic className="w-3.5 h-3.5" />
+                )}
+              </button>
+            </div>
+
             <button
               type="submit"
               className="px-2.5 py-1.5 text-xs font-medium bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 rounded-lg hover:bg-stone-800 dark:hover:bg-stone-200 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1"
             >
               <Plus className="w-3 h-3" />
-              <span>Save</span>
+              <span>{ui.saveBtn}</span>
             </button>
           </div>
 
-          <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
-            <div className="flex items-center gap-1.5">
-              <span>Target Date:</span>
+          <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] text-stone-500 dark:text-stone-400">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span>{ui.targetDate}</span>
               <input
                 type="date"
                 value={targetDateInput}
@@ -1610,16 +2345,52 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
                 </span>
               )}
             </div>
-            {futureSavedCount > 0 && (
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {/* Always-Accessible Multi-Language Voice Dictation Selector (English & Other Languages) */}
+              <select
+                value={voiceLang}
+                onChange={(e) =>
+                  setVoiceLang(e.target.value as VoiceDictationLocale)
+                }
+                aria-label={ui.voiceLangTitle}
+                title={ui.voiceLangTitle}
+                className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 focus:outline-none focus:border-amber-600"
+              >
+                {VOICE_LANGUAGE_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    🎤 {opt.shortLabel}
+                  </option>
+                ))}
+              </select>
+
               <button
                 type="button"
-                onClick={() => setActiveTab('dates')}
-                className="text-amber-700 dark:text-amber-400 hover:underline font-medium"
+                onClick={() => setAutoSaveDictation((v) => !v)}
+                title="When active, voice-to-text automatically saves dictated kavanot hands-free as soon as you finish speaking"
+                className={`px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors inline-flex items-center gap-1 ${
+                  autoSaveDictation
+                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300/80 dark:border-amber-800 text-amber-800 dark:text-amber-300'
+                    : 'bg-stone-100 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400'
+                }`}
               >
-                {futureSavedCount} upcoming date
-                {futureSavedCount > 1 ? 's' : ''} scheduled
+                <Mic className="w-2.5 h-2.5" />
+                <span>
+                  {ui.handsFreeSave} {autoSaveDictation ? 'ON' : 'OFF'}
+                </span>
               </button>
-            )}
+
+              {futureSavedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('dates')}
+                  className="text-amber-700 dark:text-amber-400 hover:underline font-medium"
+                >
+                  {futureSavedCount} upcoming date
+                  {futureSavedCount > 1 ? 's' : ''} scheduled
+                </button>
+              )}
+            </div>
           </div>
         </form>
       )}

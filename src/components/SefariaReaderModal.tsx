@@ -578,7 +578,9 @@ export const SefariaReaderModal: React.FC<SefariaReaderModalProps> = ({
   const [searchInput, setSearchInput] = useState<string>('');
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [isListening, setIsListening] = useState<boolean>(false);
-  const [voiceLang, setVoiceLang] = useState<'en-US' | 'he-IL'>('en-US');
+  const [voiceLang, setVoiceLang] = useState<
+    'en-US' | 'he-IL' | 'fr-FR' | 'es-ES' | 'ru-RU' | 'pt-BR' | 'de-DE'
+  >('en-US');
   const [liveTranscript, setLiveTranscript] = useState<string>('');
   const [voiceStatusMsg, setVoiceStatusMsg] = useState<string | null>(null);
   const recognitionRef = useRef<any>(null);
@@ -935,17 +937,33 @@ export const SefariaReaderModal: React.FC<SefariaReaderModalProps> = ({
               )}
             </button>
 
-            {/* Voice Language Selector (English / Hebrew) */}
-            <button
-              type="button"
-              onClick={() =>
-                setVoiceLang((prev) => (prev === 'en-US' ? 'he-IL' : 'en-US'))
+            {/* Voice Language Selector (English & Other Languages) */}
+            <select
+              value={voiceLang}
+              onChange={(e) =>
+                setVoiceLang(
+                  e.target.value as
+                    | 'en-US'
+                    | 'he-IL'
+                    | 'fr-FR'
+                    | 'es-ES'
+                    | 'ru-RU'
+                    | 'pt-BR'
+                    | 'de-DE'
+                )
               }
-              title="Switch speech recognition language between English and Hebrew"
-              className="px-2 py-1.5 rounded-lg text-[11px] font-mono bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:border-amber-600 transition-colors shrink-0"
+              aria-label="Select voice recognition language"
+              title="Select speech recognition language (English, Hebrew, French, Spanish, Russian, Portuguese, German/Yiddish)"
+              className="px-2 py-1.5 rounded-lg text-[11px] font-mono bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:border-amber-600 focus:outline-none focus:border-amber-600 transition-colors shrink-0"
             >
-              {voiceLang === 'en-US' ? '🎤 EN' : '🎤 עב'}
-            </button>
+              <option value="en-US">🎤 EN · English</option>
+              <option value="he-IL">🎤 עב · עברית</option>
+              <option value="fr-FR">🎤 FR · Français</option>
+              <option value="es-ES">🎤 ES · Español</option>
+              <option value="ru-RU">🎤 RU · Русский</option>
+              <option value="pt-BR">🎤 PT · Português</option>
+              <option value="de-DE">🎤 DE · Deutsch / ייִדיש</option>
+            </select>
           </form>
 
           {/* Live Voice Status Banner or Quick Spoken Examples */}
