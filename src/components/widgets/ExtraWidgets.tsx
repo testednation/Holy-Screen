@@ -464,16 +464,36 @@ const INITIAL_REFUAH: RefuahEntry[] = [
   },
 ];
 
+export type NoteTopicCategory =
+  | 'tefillah'
+  | 'personal'
+  | 'ideas'
+  | 'dvar_torah'
+  | 'chesed'
+  | 'simcha'
+  | 'kavanah'
+  | 'reminder';
+
+export const PRIMARY_NOTE_TOPICS: NoteTopicCategory[] = [
+  'tefillah',
+  'personal',
+  'ideas',
+  'dvar_torah',
+  'chesed',
+  'simcha',
+];
+
 export interface DateKavanahItem {
   id: string;
   text: string;
-  category: 'kavanah' | 'reminder' | 'dvar_torah' | 'simcha';
+  category: NoteTopicCategory;
   completed: boolean;
 }
 
 export interface DateNoteRecord {
   dateKey: string; // YYYY-MM-DD
   scratchpad: string;
+  scratchpadTopic?: NoteTopicCategory;
   items: DateKavanahItem[];
   updatedAt: string;
 }
@@ -501,35 +521,120 @@ function getUpcomingFridayKey(from: Date): string {
   return toDateKey(d);
 }
 
-const CATEGORY_META: Record<
-  DateKavanahItem['category'],
-  { label: string; hebrew: string; badgeClass: string }
-> = {
-  kavanah: {
-    label: 'Kavanah',
-    hebrew: 'כוונה',
+export interface TopicColorMeta {
+  canonical: NoteTopicCategory;
+  label: string;
+  hebrew: string;
+  dotClass: string;
+  cardClass: string;
+  badgeClass: string;
+  activeChipClass: string;
+}
+
+const CATEGORY_META: Record<NoteTopicCategory, TopicColorMeta> = {
+  tefillah: {
+    canonical: 'tefillah',
+    label: 'Tefillah',
+    hebrew: 'תפילה',
+    dotClass: 'bg-amber-500',
+    cardClass:
+      'bg-amber-50/75 dark:bg-amber-950/25 border-amber-200/80 dark:border-amber-800/60 border-l-4 border-l-amber-500 dark:border-l-amber-400',
     badgeClass:
-      'bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60',
+      'bg-amber-100/90 text-amber-900 border-amber-300 dark:bg-amber-950/80 dark:text-amber-200 dark:border-amber-700',
+    activeChipClass:
+      'bg-amber-600 text-white border-amber-600 dark:bg-amber-500 dark:text-stone-950',
   },
-  reminder: {
-    label: 'Reminder',
-    hebrew: 'תזכורת',
+  personal: {
+    canonical: 'personal',
+    label: 'Personal',
+    hebrew: 'אישי',
+    dotClass: 'bg-sky-500',
+    cardClass:
+      'bg-sky-50/75 dark:bg-sky-950/25 border-sky-200/80 dark:border-sky-800/60 border-l-4 border-l-sky-500 dark:border-l-sky-400',
     badgeClass:
-      'bg-sky-50 text-sky-800 border-sky-200/80 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/60',
+      'bg-sky-100/90 text-sky-900 border-sky-300 dark:bg-sky-950/80 dark:text-sky-200 dark:border-sky-700',
+    activeChipClass:
+      'bg-sky-600 text-white border-sky-600 dark:bg-sky-500 dark:text-stone-950',
+  },
+  ideas: {
+    canonical: 'ideas',
+    label: 'Ideas',
+    hebrew: 'רעיונות',
+    dotClass: 'bg-violet-500',
+    cardClass:
+      'bg-violet-50/75 dark:bg-violet-950/25 border-violet-200/80 dark:border-violet-800/60 border-l-4 border-l-violet-500 dark:border-l-violet-400',
+    badgeClass:
+      'bg-violet-100/90 text-violet-900 border-violet-300 dark:bg-violet-950/80 dark:text-violet-200 dark:border-violet-700',
+    activeChipClass:
+      'bg-violet-600 text-white border-violet-600 dark:bg-violet-500 dark:text-stone-950',
   },
   dvar_torah: {
+    canonical: 'dvar_torah',
     label: 'Dvar Torah',
     hebrew: 'דבר תורה',
+    dotClass: 'bg-emerald-500',
+    cardClass:
+      'bg-emerald-50/75 dark:bg-emerald-950/25 border-emerald-200/80 dark:border-emerald-800/60 border-l-4 border-l-emerald-500 dark:border-l-emerald-400',
     badgeClass:
-      'bg-emerald-50 text-emerald-800 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60',
+      'bg-emerald-100/90 text-emerald-900 border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-200 dark:border-emerald-700',
+    activeChipClass:
+      'bg-emerald-600 text-white border-emerald-600 dark:bg-emerald-500 dark:text-stone-950',
+  },
+  chesed: {
+    canonical: 'chesed',
+    label: 'Chesed',
+    hebrew: 'חסד',
+    dotClass: 'bg-rose-500',
+    cardClass:
+      'bg-rose-50/75 dark:bg-rose-950/25 border-rose-200/80 dark:border-rose-800/60 border-l-4 border-l-rose-500 dark:border-l-rose-400',
+    badgeClass:
+      'bg-rose-100/90 text-rose-900 border-rose-300 dark:bg-rose-950/80 dark:text-rose-200 dark:border-rose-700',
+    activeChipClass:
+      'bg-rose-600 text-white border-rose-600 dark:bg-rose-500 dark:text-stone-950',
   },
   simcha: {
-    label: 'Yahrtzeit / Simcha',
-    hebrew: 'אירוע / יארצייט',
+    canonical: 'simcha',
+    label: 'Simcha / Yahrtzeit',
+    hebrew: 'שמחה / יארצייט',
+    dotClass: 'bg-purple-500',
+    cardClass:
+      'bg-purple-50/75 dark:bg-purple-950/25 border-purple-200/80 dark:border-purple-800/60 border-l-4 border-l-purple-500 dark:border-l-purple-400',
     badgeClass:
-      'bg-purple-50 text-purple-800 border-purple-200/80 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800/60',
+      'bg-purple-100/90 text-purple-900 border-purple-300 dark:bg-purple-950/80 dark:text-purple-200 dark:border-purple-700',
+    activeChipClass:
+      'bg-purple-600 text-white border-purple-600 dark:bg-purple-500 dark:text-stone-950',
+  },
+  // Legacy aliases map cleanly to Tefillah & Personal color schemes
+  kavanah: {
+    canonical: 'tefillah',
+    label: 'Tefillah',
+    hebrew: 'תפילה · כוונה',
+    dotClass: 'bg-amber-500',
+    cardClass:
+      'bg-amber-50/75 dark:bg-amber-950/25 border-amber-200/80 dark:border-amber-800/60 border-l-4 border-l-amber-500 dark:border-l-amber-400',
+    badgeClass:
+      'bg-amber-100/90 text-amber-900 border-amber-300 dark:bg-amber-950/80 dark:text-amber-200 dark:border-amber-700',
+    activeChipClass:
+      'bg-amber-600 text-white border-amber-600 dark:bg-amber-500 dark:text-stone-950',
+  },
+  reminder: {
+    canonical: 'personal',
+    label: 'Personal',
+    hebrew: 'אישי · תזכורת',
+    dotClass: 'bg-sky-500',
+    cardClass:
+      'bg-sky-50/75 dark:bg-sky-950/25 border-sky-200/80 dark:border-sky-800/60 border-l-4 border-l-sky-500 dark:border-l-sky-400',
+    badgeClass:
+      'bg-sky-100/90 text-sky-900 border-sky-300 dark:bg-sky-950/80 dark:text-sky-200 dark:border-sky-700',
+    activeChipClass:
+      'bg-sky-600 text-white border-sky-600 dark:bg-sky-500 dark:text-stone-950',
   },
 };
+
+function getTopicMeta(cat?: NoteTopicCategory): TopicColorMeta {
+  if (!cat) return CATEGORY_META.tefillah;
+  return CATEGORY_META[cat] || CATEGORY_META.tefillah;
+}
 
 export type VoiceDictationLocale =
   | 'en-US'
@@ -750,17 +855,24 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
       [nowKey]: {
         dateKey: nowKey,
         scratchpad: legacyScratchpad,
+        scratchpadTopic: 'tefillah',
         items: [
           {
             id: 'kav-init-1',
             text: 'Recite Tehillim chapter for today after Shacharit',
-            category: 'kavanah',
+            category: 'tefillah',
             completed: false,
           },
           {
             id: 'kav-init-2',
             text: 'Review daily Rambam & Chayenu portion before Maariv',
-            category: 'reminder',
+            category: 'personal',
+            completed: false,
+          },
+          {
+            id: 'kav-init-3',
+            text: 'Prepare a short Chassidus insight on this week’s Parsha',
+            category: 'ideas',
             completed: false,
           },
         ],
@@ -770,6 +882,7 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
         dateKey: fridayKey,
         scratchpad:
           '• Erev Shabbat Kavanot: Give extra Tzedakah before candle lighting.\n• Share weekly Parsha gem at the Friday night Seudah.',
+        scratchpadTopic: 'dvar_torah',
         items: [
           {
             id: 'kav-fri-1',
@@ -806,7 +919,10 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
   // New reminder / kavanah item form state
   const [newItemText, setNewItemText] = useState('');
   const [newItemCategory, setNewItemCategory] =
-    useState<DateKavanahItem['category']>('kavanah');
+    useState<NoteTopicCategory>('tefillah');
+  const [selectedTopicFilter, setSelectedTopicFilter] = useState<
+    'all' | NoteTopicCategory
+  >('all');
   const [targetDateInput, setTargetDateInput] = useState<string>(activeDateKey);
 
   // Sync targetDateInput when dashboard selectedDate changes
@@ -904,6 +1020,20 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
       [activeDateKey]: {
         dateKey: activeDateKey,
         scratchpad: nextText,
+        scratchpadTopic: prev[activeDateKey]?.scratchpadTopic || 'tefillah',
+        items: prev[activeDateKey]?.items || [],
+        updatedAt: new Date().toISOString(),
+      },
+    }));
+  };
+
+  const updateCurrentScratchpadTopic = (nextTopic: NoteTopicCategory) => {
+    setDateNotesMap((prev) => ({
+      ...prev,
+      [activeDateKey]: {
+        dateKey: activeDateKey,
+        scratchpad: prev[activeDateKey]?.scratchpad || '',
+        scratchpadTopic: nextTopic,
         items: prev[activeDateKey]?.items || [],
         updatedAt: new Date().toISOString(),
       },
@@ -1208,6 +1338,32 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
     });
   };
 
+  const cycleKavanahItemCategory = (
+    itemId: string,
+    dateKeyOverride?: string
+  ) => {
+    const key = dateKeyOverride || activeDateKey;
+    setDateNotesMap((prev) => {
+      const existing = prev[key];
+      if (!existing) return prev;
+      return {
+        ...prev,
+        [key]: {
+          ...existing,
+          items: existing.items.map((it) => {
+            if (it.id !== itemId) return it;
+            const currentCanonical = getTopicMeta(it.category).canonical;
+            const idx = PRIMARY_NOTE_TOPICS.indexOf(currentCanonical);
+            const nextCat =
+              PRIMARY_NOTE_TOPICS[(idx + 1) % PRIMARY_NOTE_TOPICS.length];
+            return { ...it, category: nextCat };
+          }),
+          updatedAt: new Date().toISOString(),
+        },
+      };
+    });
+  };
+
   const deleteKavanahItem = (itemId: string, dateKeyOverride?: string) => {
     const key = dateKeyOverride || activeDateKey;
     setDateNotesMap((prev) => {
@@ -1235,24 +1391,44 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
       .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
   }, [dateNotesMap]);
 
-  // Filtered reminders for the currently active date
+  // Filtered reminders for the currently active date (by keyword AND by selected color-coded topic)
   const filteredCurrentItems = useMemo(() => {
-    if (!normalizedQuery) return currentRecord.items;
     return currentRecord.items.filter((item) => {
-      const meta = CATEGORY_META[item.category] || CATEGORY_META.kavanah;
+      const meta = getTopicMeta(item.category);
+      if (
+        selectedTopicFilter !== 'all' &&
+        meta.canonical !== selectedTopicFilter
+      ) {
+        return false;
+      }
+      if (!normalizedQuery) return true;
       return (
         item.text.toLowerCase().includes(normalizedQuery) ||
         meta.label.toLowerCase().includes(normalizedQuery) ||
         meta.hebrew.includes(normalizedQuery)
       );
     });
-  }, [currentRecord.items, normalizedQuery]);
+  }, [currentRecord.items, normalizedQuery, selectedTopicFilter]);
 
-  // Does current date's scratchpad match the search query?
+  // Does current date's scratchpad match the search query and topic filter?
   const currentScratchpadMatches = useMemo(() => {
+    const scratchTopic = getTopicMeta(
+      currentRecord.scratchpadTopic || 'tefillah'
+    ).canonical;
+    if (
+      selectedTopicFilter !== 'all' &&
+      scratchTopic !== selectedTopicFilter
+    ) {
+      return false;
+    }
     if (!normalizedQuery) return true;
     return currentRecord.scratchpad.toLowerCase().includes(normalizedQuery);
-  }, [currentRecord.scratchpad, normalizedQuery]);
+  }, [
+    currentRecord.scratchpad,
+    currentRecord.scratchpadTopic,
+    normalizedQuery,
+    selectedTopicFilter,
+  ]);
 
   // Filtered saved date entries across all dates when searching by keyword
   const filteredSavedDateEntries = useMemo(() => {
@@ -1775,14 +1951,62 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
               </div>
             </div>
 
-            {/* Structured Kavanot / Reminders for activeDate (filtered by searchQuery) */}
+            {/* Color-Coded Topic Filter Bar (Tefillah, Personal, Ideas, Dvar Torah, Chesed, Simcha) */}
+            <div className="flex items-center gap-1 overflow-x-auto pb-1 pt-0.5">
+              <button
+                type="button"
+                onClick={() => setSelectedTopicFilter('all')}
+                className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border transition-colors shrink-0 ${
+                  selectedTopicFilter === 'all'
+                    ? 'bg-stone-900 text-white border-stone-900 dark:bg-stone-100 dark:text-stone-900 dark:border-stone-100'
+                    : 'bg-stone-100 dark:bg-stone-800/80 text-stone-600 dark:text-stone-400 border-stone-200/80 dark:border-stone-700 hover:border-stone-400'
+                }`}
+              >
+                All Topics ({currentRecord.items.length})
+              </button>
+              {PRIMARY_NOTE_TOPICS.map((topicKey) => {
+                const meta = getTopicMeta(topicKey);
+                const topicCount = currentRecord.items.filter(
+                  (it) => getTopicMeta(it.category).canonical === topicKey
+                ).length;
+                const isSelected = selectedTopicFilter === topicKey;
+                return (
+                  <button
+                    key={topicKey}
+                    type="button"
+                    onClick={() =>
+                      setSelectedTopicFilter((prev) =>
+                        prev === topicKey ? 'all' : topicKey
+                      )
+                    }
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium border transition-colors shrink-0 ${
+                      isSelected ? meta.activeChipClass : meta.badgeClass
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                        isSelected ? 'bg-current' : meta.dotClass
+                      }`}
+                    />
+                    <span>{meta.label}</span>
+                    {topicCount > 0 && (
+                      <span className="font-mono opacity-80">
+                        ({topicCount})
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Structured Color-Coded Notes / Kavanot for activeDate */}
             {currentRecord.items.length > 0 && (
-              <div className="space-y-1.5 max-h-36 overflow-y-auto pr-0.5">
+              <div className="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
                 <div className="text-[11px] font-medium text-stone-500 dark:text-stone-400 flex items-center justify-between">
                   <span>
-                    {normalizedQuery
-                      ? `Matching reminders for this date (${filteredCurrentItems.length}/${currentRecord.items.length})`
-                      : `Reminders for this date (${currentRecord.items.length})`}
+                    {normalizedQuery || selectedTopicFilter !== 'all'
+                      ? `Filtered notes for this date (${filteredCurrentItems.length}/${currentRecord.items.length})`
+                      : `Color-coded notes for this date (${currentRecord.items.length})`}
                   </span>
                   <span className="text-[10px] font-mono text-stone-400">
                     {currentRecord.items.filter((i) => i.completed).length}/
@@ -1792,16 +2016,15 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
 
                 {filteredCurrentItems.length === 0 ? (
                   <div className="p-2 rounded-lg bg-stone-50/70 dark:bg-stone-800/30 border border-dashed border-stone-200 dark:border-stone-800 text-[11px] text-stone-500 dark:text-stone-400 text-center">
-                    No reminders on {activeDateKey} match &ldquo;{searchQuery}&rdquo;.
+                    No notes on {activeDateKey} match the current filter.
                   </div>
                 ) : (
                   filteredCurrentItems.map((item) => {
-                    const meta =
-                      CATEGORY_META[item.category] || CATEGORY_META.kavanah;
+                    const meta = getTopicMeta(item.category);
                     return (
                       <div
                         key={item.id}
-                        className="p-2 rounded-lg bg-stone-50/90 dark:bg-stone-800/50 border border-stone-200/70 dark:border-stone-800 flex items-start justify-between gap-2 text-xs"
+                        className={`p-2 rounded-lg border flex items-start justify-between gap-2 text-xs transition-colors ${meta.cardClass}`}
                       >
                         <button
                           type="button"
@@ -1811,8 +2034,8 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
                           <span
                             className={`mt-0.5 w-4 h-4 rounded flex items-center justify-center border transition-colors shrink-0 ${
                               item.completed
-                                ? 'bg-amber-700 border-amber-700 text-white dark:bg-amber-500 dark:border-amber-500 dark:text-stone-950'
-                                : 'border-stone-300 dark:border-stone-700 group-hover:border-amber-600'
+                                ? 'bg-stone-800 border-stone-800 text-white dark:bg-stone-200 dark:border-stone-200 dark:text-stone-950'
+                                : 'bg-white/80 dark:bg-stone-900/80 border-stone-300 dark:border-stone-700 group-hover:border-amber-600'
                             }`}
                           >
                             {item.completed && (
@@ -1824,7 +2047,7 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
                               className={`block leading-snug ${
                                 item.completed
                                   ? 'line-through text-stone-400 dark:text-stone-500'
-                                  : 'text-stone-800 dark:text-stone-200 font-medium'
+                                  : 'text-stone-900 dark:text-stone-100 font-medium'
                               }`}
                             >
                               {item.text}
@@ -1833,15 +2056,21 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
                         </button>
 
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <span
-                            className={`px-1.5 py-0.5 text-[10px] font-medium rounded border ${meta.badgeClass}`}
+                          <button
+                            type="button"
+                            onClick={() => cycleKavanahItemCategory(item.id)}
+                            title="Click to cycle note topic & color (Tefillah, Personal, Ideas, Dvar Torah, Chesed, Simcha)"
+                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold rounded border transition-transform hover:scale-105 ${meta.badgeClass}`}
                           >
-                            {meta.label}
-                          </span>
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${meta.dotClass}`}
+                            />
+                            <span>{meta.label}</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => deleteKavanahItem(item.id)}
-                            title="Delete reminder"
+                            title="Delete note"
                             className="text-stone-400 hover:text-rose-600 transition-colors p-0.5"
                           >
                             <Trash2 className="w-3 h-3" />
@@ -1867,8 +2096,7 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
                   const entryDate = parseDateKey(entry.dateKey);
                   const heb = getHebrewDateStrings(entryDate);
                   const matchingItems = entry.items.filter((it) => {
-                    const meta =
-                      CATEGORY_META[it.category] || CATEGORY_META.kavanah;
+                    const meta = getTopicMeta(it.category);
                     return (
                       it.text.toLowerCase().includes(normalizedQuery) ||
                       meta.label.toLowerCase().includes(normalizedQuery) ||
@@ -1891,14 +2119,21 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
                           Jump →
                         </span>
                       </div>
-                      {matchingItems.map((m) => (
-                        <div
-                          key={m.id}
-                          className="text-[11px] text-stone-700 dark:text-stone-300 mt-0.5 truncate"
-                        >
-                          • {m.text}
-                        </div>
-                      ))}
+                      {matchingItems.map((m) => {
+                        const mMeta = getTopicMeta(m.category);
+                        return (
+                          <div
+                            key={m.id}
+                            className="text-[11px] text-stone-700 dark:text-stone-300 mt-0.5 truncate flex items-center gap-1.5"
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${mMeta.dotClass}`}
+                            />
+                            <span className="font-medium">[{mMeta.label}]</span>
+                            <span className="truncate">{m.text}</span>
+                          </div>
+                        );
+                      })}
                       {entry.scratchpad &&
                         entry.scratchpad
                           .toLowerCase()
@@ -1913,13 +2148,39 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
               </div>
             )}
 
-            {/* Date-Specific Freeform Kavanot & Scratchpad */}
+            {/* Date-Specific Freeform Kavanot & Scratchpad with Topic Color Tag */}
             <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
-                <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between gap-1 flex-wrap text-[11px] text-stone-500 dark:text-stone-400">
+                <div className="flex items-center gap-1.5 flex-wrap">
                   <label htmlFor="notes-scratchpad-input" className="font-medium">
                     {ui.scratchpadLabel}
                   </label>
+                  <select
+                    value={
+                      getTopicMeta(currentRecord.scratchpadTopic || 'tefillah')
+                        .canonical
+                    }
+                    onChange={(e) =>
+                      updateCurrentScratchpadTopic(
+                        e.target.value as NoteTopicCategory
+                      )
+                    }
+                    aria-label="Scratchpad topic color"
+                    title="Color-code daily scratchpad note by topic"
+                    className={`px-1.5 py-0.2 rounded text-[10px] font-semibold border focus:outline-none ${
+                      getTopicMeta(currentRecord.scratchpadTopic || 'tefillah')
+                        .badgeClass
+                    }`}
+                  >
+                    {PRIMARY_NOTE_TOPICS.map((tKey) => {
+                      const tMeta = getTopicMeta(tKey);
+                      return (
+                        <option key={tKey} value={tKey}>
+                          ● {tMeta.label} ({tMeta.hebrew})
+                        </option>
+                      );
+                    })}
+                  </select>
                   {normalizedQuery &&
                     currentRecord.scratchpad.trim().length > 0 && (
                       <span
@@ -1976,12 +2237,15 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
                   'en-US',
                   { weekday: 'short', month: 'short', day: 'numeric' }
                 )} (${hebrewDateStrings.he})...`}
-                className={`w-full text-xs leading-relaxed p-2.5 rounded-lg bg-stone-50/80 dark:bg-stone-800/50 border text-stone-800 dark:text-stone-200 focus:outline-none focus:border-amber-600 resize-none transition-opacity ${
-                  normalizedQuery &&
+                className={`w-full text-xs leading-relaxed p-2.5 rounded-lg border text-stone-800 dark:text-stone-200 focus:outline-none focus:border-amber-600 resize-none transition-opacity ${
+                  getTopicMeta(currentRecord.scratchpadTopic || 'tefillah')
+                    .cardClass
+                } ${
+                  (normalizedQuery || selectedTopicFilter !== 'all') &&
                   !currentScratchpadMatches &&
                   currentRecord.scratchpad.trim().length > 0
-                    ? 'opacity-45 border-stone-200/60 dark:border-stone-800'
-                    : 'border-stone-200/80 dark:border-stone-800'
+                    ? 'opacity-45'
+                    : ''
                 }`}
               />
 
@@ -2114,16 +2378,42 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
                         )}
                       </div>
                       {displayItems.length > 0 && (
-                        <div className="text-[11px] text-stone-600 dark:text-stone-300 mt-1 truncate">
-                          • {displayItems[0].text}
-                          {displayItems.length > 1
-                            ? ` (+${displayItems.length - 1} more)`
-                            : ''}
+                        <div className="mt-1 space-y-0.5">
+                          <div className="flex items-center gap-1 flex-wrap">
+                            {displayItems.slice(0, 3).map((dItem) => {
+                              const dMeta = getTopicMeta(dItem.category);
+                              return (
+                                <span
+                                  key={dItem.id}
+                                  className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-semibold border ${dMeta.badgeClass}`}
+                                >
+                                  <span
+                                    className={`w-1.5 h-1.5 rounded-full ${dMeta.dotClass}`}
+                                  />
+                                  <span>{dMeta.label}</span>
+                                </span>
+                              );
+                            })}
+                          </div>
+                          <div className="text-[11px] text-stone-600 dark:text-stone-300 truncate">
+                            • {displayItems[0].text}
+                            {displayItems.length > 1
+                              ? ` (+${displayItems.length - 1} more)`
+                              : ''}
+                          </div>
                         </div>
                       )}
                       {entry.scratchpad.trim() && (
-                        <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 line-clamp-1">
-                          {entry.scratchpad.replace(/\n/g, ' ')}
+                        <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 line-clamp-1 flex items-center gap-1">
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                              getTopicMeta(entry.scratchpadTopic || 'tefillah')
+                                .dotClass
+                            }`}
+                          />
+                          <span className="truncate">
+                            {entry.scratchpad.replace(/\n/g, ' ')}
+                          </span>
                         </div>
                       )}
                     </div>
@@ -2257,21 +2547,54 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({
             </div>
           )}
 
+          {/* Color-Coded Topic Swatch Selector for New Note */}
+          <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+            <span className="text-[10px] font-medium text-stone-400 dark:text-stone-500 shrink-0 mr-0.5">
+              Topic Color:
+            </span>
+            {PRIMARY_NOTE_TOPICS.map((topicKey) => {
+              const meta = getTopicMeta(topicKey);
+              const isSelected =
+                getTopicMeta(newItemCategory).canonical === topicKey;
+              return (
+                <button
+                  key={topicKey}
+                  type="button"
+                  onClick={() => setNewItemCategory(topicKey)}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border transition-all shrink-0 ${
+                    isSelected
+                      ? `${meta.activeChipClass} shadow-xs scale-[1.02]`
+                      : `${meta.badgeClass} opacity-80 hover:opacity-100`
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      isSelected ? 'bg-current' : meta.dotClass
+                    }`}
+                  />
+                  <span>{meta.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
           <div className="flex items-center gap-1.5">
             <select
-              value={newItemCategory}
+              value={getTopicMeta(newItemCategory).canonical}
               onChange={(e) =>
-                setNewItemCategory(
-                  e.target.value as DateKavanahItem['category']
-                )
+                setNewItemCategory(e.target.value as NoteTopicCategory)
               }
-              aria-label="Entry category"
-              className="text-[11px] px-2 py-1.5 rounded-lg bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-200"
+              aria-label="Entry topic category"
+              className={`text-[11px] font-semibold px-2 py-1.5 rounded-lg border ${
+                getTopicMeta(newItemCategory).badgeClass
+              }`}
             >
-              <option value="kavanah">Kavanah</option>
-              <option value="reminder">Reminder</option>
-              <option value="dvar_torah">Dvar Torah</option>
-              <option value="simcha">Yahrtzeit / Simcha</option>
+              <option value="tefillah">● Tefillah · תפילה</option>
+              <option value="personal">● Personal · אישי</option>
+              <option value="ideas">● Ideas · רעיונות</option>
+              <option value="dvar_torah">● Dvar Torah · דבר תורה</option>
+              <option value="chesed">● Chesed · חסד</option>
+              <option value="simcha">● Simcha / Yahrtzeit</option>
             </select>
 
             {/* Input Field with Integrated Voice-to-Text Microphone Button */}
