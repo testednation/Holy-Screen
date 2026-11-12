@@ -309,6 +309,14 @@ export const ZmanimWidget: React.FC<ZmanimWidgetProps> = ({
         time: new Date(sunriseMs + totalDaylightMs * 0.5),
       },
       {
+        id: 'mincha_gedolah',
+        label: 'M. Gedolah',
+        heLabel: 'מנחה גדולה',
+        shaahLabel: '6.5h',
+        pct: 54.17,
+        time: new Date(sunriseMs + totalDaylightMs * (6.5 / 12)),
+      },
+      {
         id: 'mincha_ketanah',
         label: 'M. Ketanah',
         heLabel: 'מנחה קטנה',
@@ -326,9 +334,23 @@ export const ZmanimWidget: React.FC<ZmanimWidgetProps> = ({
       },
     ];
 
+    // Semi-circular 180° Arc Gauge geometry (center 110, 96, radius 74)
+    const gaugeCx = 110;
+    const gaugeCy = 96;
+    const gaugeR = 74;
+    const gaugeCircumference = Math.PI * gaugeR; // ~232.48
+    const gaugeDashOffset = gaugeCircumference * (1 - clampedRatio);
+    // Angle from π (left, 0% Sunrise) to 0 (right, 100% Sunset)
+    const theta = Math.PI * (1 - clampedRatio);
+    const gaugeSunX = gaugeCx + gaugeR * Math.cos(theta);
+    const gaugeSunY = gaugeCy - gaugeR * Math.sin(theta);
+
+    const shaahElapsedDecimal = (clampedRatio * 12).toFixed(1);
+
     return {
       clampedRatio,
       percentExact,
+      shaahElapsedDecimal,
       totalDaylightFormatted,
       elapsedFormatted: formatDurationHm(elapsedMs),
       remainingFormatted: formatDurationHm(remainingMs),
@@ -340,6 +362,15 @@ export const ZmanimWidget: React.FC<ZmanimWidgetProps> = ({
       sunsetFormatted,
       chatzotFormatted,
       milestones,
+      gauge: {
+        cx: gaugeCx,
+        cy: gaugeCy,
+        r: gaugeR,
+        circumference: gaugeCircumference,
+        dashOffset: gaugeDashOffset,
+        sunX: gaugeSunX,
+        sunY: gaugeSunY,
+      },
     };
   }, [activeInstant, zmanim.sunrise, zmanim.sunset, zmanim.items, location.tzid]);
 
@@ -1157,178 +1188,376 @@ export const ZmanimWidget: React.FC<ZmanimWidgetProps> = ({
             </svg>
           </div>
 
-          {/* DYNAMIC DAY PROGRESSION BAR (SUNRISE / NETZ HACHAMA → SUNSET / SHKIAH) */}
+          {/* SUNRISE-TO-SUNSET ELAPSED DAYLIGHT VISUAL PROGRESS BAR & 180° ARC GAUGE */}
           <div className="mt-3 pt-3 border-t border-stone-800/90">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 font-medium text-stone-200">
-                  <Sun className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Day Progression (Netz → Shkiah)</span>
-                </span>
-                <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/35 text-amber-300 font-mono tabular-nums font-semibold text-[11px]">
-                  {dayProgression.percentExact.toFixed(1)}% Elapsed
-                </span>
-                {dayProgression.isBeforeSunrise && (
-                  <span className="text-[11px] font-mono tabular-nums text-indigo-300">
-                    · Pre-Sunrise (Netz in {dayProgression.untilSunriseFormatted})
-                  </span>
-                )}
-                {dayProgression.isAfterSunset && (
-                  <span className="text-[11px] font-mono tabular-nums text-indigo-300">
-                    · Daylight Complete (Shkiah +{dayProgression.sinceSunsetFormatted})
-                  </span>
-                )}
-              </div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center bg-stone-900/60 border border-stone-800/90 rounded-xl p-3">
+              {/* LEFT: 180° Semi-Circular Sunrise-to-Sunset Elapsed Arc Chart Gauge */}
+              <div className="lg:col-span-4 flex flex-col items-center justify-center border-b lg:border-b-0 lg:border-r border-stone-800/80 pb-3 lg:pb-0 lg:pr-3">
+                <svg
+                  viewBox="0 0 220 122"
+                  className="w-full max-w-[230px] h-28 select-none overflow-visible cursor-pointer"
+                  role="img"
+                  aria-label={`Daylight elapsed arc chart: ${dayProgression.percentExact.toFixed(
+                    1
+                  )}% elapsed between Sunrise and Sunset`}
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const clickRatio = Math.max(
+                      0,
+                      Math.min(
+                        1,
+                        (e.clientX - rect.left) / Math.max(1, rect.width)
+                      )
+                    );
+                    const targetTimeMs =
+                      zmanim.sunrise.getTime() +
+                      clickRatio *
+                        (zmanim.sunset.getTime() - zmanim.sunrise.getTime());
+                    setScrubProgress(getNormalizedTimeT(new Date(targetTimeMs)));
+                  }}
+                >
+                  <defs>
+                    <linearGradient
+                      id="daylightGaugeGrad"
+                      x1="0%"
+                      y1="0%"
+                      x2="100%"
+                      y2="0%"
+                    >
+                      <stop offset="0%" stopColor="#f59e0b" />
+                      <stop offset="50%" stopColor="#fde047" />
+                      <stop offset="100%" stopColor="#fb923c" />
+                    </linearGradient>
+                  </defs>
 
-              <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums text-stone-400">
-                <span>
-                  Elapsed:{' '}
-                  <strong className="text-stone-200 font-semibold">
-                    {dayProgression.elapsedFormatted}
-                  </strong>
-                </span>
-                <span className="text-stone-600" aria-hidden="true">
-                  ·
-                </span>
-                <span>
-                  Remaining:{' '}
-                  <strong className="text-amber-300 font-semibold">
-                    {dayProgression.remainingFormatted}
-                  </strong>
-                </span>
-                <span className="text-stone-600" aria-hidden="true">
-                  ·
-                </span>
-                <span>
-                  Total Daylight:{' '}
-                  <strong className="text-stone-300 font-semibold">
-                    {dayProgression.totalDaylightFormatted}
-                  </strong>
-                </span>
-              </div>
-            </div>
+                  {/* 12 Proportional Hours (Sha'ot Zmaniyot) Radial Tick Marks around the 180° Arc */}
+                  {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((hr) => {
+                    const angle = Math.PI * (1 - hr / 12);
+                    const rInner = hr % 3 === 0 ? 63 : 66;
+                    const rOuter = 74;
+                    const x1 =
+                      dayProgression.gauge.cx + rInner * Math.cos(angle);
+                    const y1 =
+                      dayProgression.gauge.cy - rInner * Math.sin(angle);
+                    const x2 =
+                      dayProgression.gauge.cx + rOuter * Math.cos(angle);
+                    const y2 =
+                      dayProgression.gauge.cy - rOuter * Math.sin(angle);
+                    const isPassedTick =
+                      dayProgression.clampedRatio >= hr / 12 - 0.005;
 
-            {/* Interactive Visual Progress Track with 12 Sha'ot Zmaniyot Ticks & Halachic Milestones */}
-            <div
-              className="relative h-3.5 w-full rounded-full bg-stone-900 border border-stone-800 overflow-visible cursor-pointer group/daybar select-none"
-              role="progressbar"
-              aria-label="Daylight progression from sunrise to sunset"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(dayProgression.percentExact)}
-              onClick={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                const clickRatio = Math.max(
-                  0,
-                  Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width))
-                );
-                const targetTimeMs =
-                  zmanim.sunrise.getTime() +
-                  clickRatio *
-                    (zmanim.sunset.getTime() - zmanim.sunrise.getTime());
-                setScrubProgress(getNormalizedTimeT(new Date(targetTimeMs)));
-              }}
-              title="Click anywhere along the Sunrise-to-Sunset bar to inspect that daylight moment"
-            >
-              {/* 12 Proportional Hours (Sha'ot Zmaniyot) Subtle Subdivision Lines */}
-              <div className="absolute inset-0 rounded-full overflow-hidden pointer-events-none">
-                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((hr) => (
-                  <div
-                    key={hr}
-                    style={{ left: `${(hr / 12) * 100}%` }}
-                    className={`absolute top-0 bottom-0 w-px ${
-                      hr === 6
-                        ? 'bg-amber-300/45'
-                        : hr === 3 || hr === 4 || hr === 9
-                        ? 'bg-stone-600/75'
-                        : 'bg-stone-800/90'
-                    }`}
+                    return (
+                      <line
+                        key={hr}
+                        x1={x1}
+                        y1={y1}
+                        x2={x2}
+                        y2={y2}
+                        stroke={
+                          isPassedTick
+                            ? 'rgba(251, 191, 36, 0.85)'
+                            : 'rgba(255, 255, 255, 0.18)'
+                        }
+                        strokeWidth={hr % 3 === 0 ? '1.75' : '1'}
+                      />
+                    );
+                  })}
+
+                  {/* Background Unfilled Semi-Circular Track (Netz -> Shkiah) */}
+                  <path
+                    d={`M ${
+                      dayProgression.gauge.cx - dayProgression.gauge.r
+                    } ${dayProgression.gauge.cy} A ${dayProgression.gauge.r} ${
+                      dayProgression.gauge.r
+                    } 0 0 1 ${
+                      dayProgression.gauge.cx + dayProgression.gauge.r
+                    } ${dayProgression.gauge.cy}`}
+                    fill="none"
+                    stroke="rgba(255, 255, 255, 0.1)"
+                    strokeWidth="8"
+                    strokeLinecap="round"
                   />
-                ))}
 
-                {/* Illuminated Daylight Fill Bar */}
-                <div
-                  style={{ width: `${dayProgression.clampedRatio * 100}%` }}
-                  className="h-full rounded-l-full bg-gradient-to-r from-amber-600 via-amber-400 to-yellow-300 transition-[width] duration-300 relative"
-                />
-              </div>
-
-              {/* Milestone Tick Dots along the Bar (Shema 25%, Tefillah 33.3%, Chatzot 50%, M. Ketanah 79.2%, Plag 89.6%) */}
-              {dayProgression.milestones.map((ms) => {
-                const isReached =
-                  dayProgression.percentExact >= ms.pct - 0.2;
-                return (
-                  <button
-                    key={ms.id}
-                    type="button"
-                    onClick={(ev) => {
-                      ev.stopPropagation();
-                      setSelectedZmanId(ms.id);
-                      setScrubProgress(getNormalizedTimeT(ms.time));
-                    }}
-                    style={{ left: `${ms.pct}%` }}
-                    title={`${ms.label} (${ms.heLabel}) · ${ms.shaahLabel} Sha'ah Zmanit (${Math.round(
-                      ms.pct
-                    )}% of day)`}
-                    className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full border transition-transform hover:scale-125 z-10 ${
-                      isReached
-                        ? 'bg-stone-950 border-yellow-200'
-                        : 'bg-stone-800 border-stone-500 hover:border-amber-400'
-                    }`}
+                  {/* Active Illuminated Elapsed Daylight Arc */}
+                  <path
+                    d={`M ${
+                      dayProgression.gauge.cx - dayProgression.gauge.r
+                    } ${dayProgression.gauge.cy} A ${dayProgression.gauge.r} ${
+                      dayProgression.gauge.r
+                    } 0 0 1 ${
+                      dayProgression.gauge.cx + dayProgression.gauge.r
+                    } ${dayProgression.gauge.cy}`}
+                    fill="none"
+                    stroke="url(#daylightGaugeGrad)"
+                    strokeWidth="8"
+                    strokeLinecap="round"
+                    strokeDasharray={dayProgression.gauge.circumference}
+                    strokeDashoffset={dayProgression.gauge.dashOffset}
                   />
-                );
-              })}
 
-              {/* Glowing Active Sun Progress Indicator Thumb */}
-              <div
-                style={{ left: `${dayProgression.clampedRatio * 100}%` }}
-                className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-amber-300 border-2 border-white shadow-[0_0_10px_rgba(251,191,36,0.95)] pointer-events-none z-20 transition-[left] duration-300"
-              />
-            </div>
-
-            {/* Sunrise, Proportional Milestones & Sunset Timestamp Labels Below Track */}
-            <div className="flex items-center justify-between gap-2 mt-1.5 text-[10px] font-mono tabular-nums text-stone-400">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedZmanId('sunrise');
-                  setScrubProgress(getNormalizedTimeT(zmanim.sunrise));
-                }}
-                className="text-left hover:text-amber-300 transition-colors"
-              >
-                <span className="text-amber-400 font-semibold">0% Netz</span> ·{' '}
-                {dayProgression.sunriseFormatted}
-              </button>
-
-              <div className="hidden sm:flex items-center gap-3 text-stone-400">
-                {dayProgression.milestones.map((ms) => (
-                  <button
-                    key={ms.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedZmanId(ms.id);
-                      setScrubProgress(getNormalizedTimeT(ms.time));
-                    }}
-                    className={`hover:text-amber-300 transition-colors ${
-                      selectedZmanId === ms.id ? 'text-amber-300 font-semibold' : ''
-                    }`}
+                  {/* Chatzot (50% Midday Zenith) Top Label */}
+                  <text
+                    x={dayProgression.gauge.cx}
+                    y="12"
+                    textAnchor="middle"
+                    fill="rgba(253, 224, 71, 0.85)"
+                    fontSize="8.5"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="600"
                   >
-                    {ms.label} ({Math.round(ms.pct)}%)
-                  </button>
-                ))}
+                    50% CHATZOT ({dayProgression.chatzotFormatted})
+                  </text>
+
+                  {/* Glowing Sun Marker on the Semi-Circular Arc */}
+                  <g
+                    transform={`translate(${dayProgression.gauge.sunX}, ${dayProgression.gauge.sunY})`}
+                  >
+                    <circle r="9" fill="rgba(251, 191, 36, 0.3)" />
+                    <circle
+                      r="5"
+                      fill="#fde047"
+                      stroke="#ffffff"
+                      strokeWidth="1.5"
+                    />
+                  </g>
+
+                  {/* Center Percentage & Sha'ah Zmanit Readout */}
+                  <text
+                    x={dayProgression.gauge.cx}
+                    y={dayProgression.gauge.cy - 20}
+                    textAnchor="middle"
+                    fill="#ffffff"
+                    fontSize="19"
+                    fontWeight="700"
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    {dayProgression.percentExact.toFixed(1)}%
+                  </text>
+                  <text
+                    x={dayProgression.gauge.cx}
+                    y={dayProgression.gauge.cy - 6}
+                    textAnchor="middle"
+                    fill="rgba(251, 191, 36, 0.9)"
+                    fontSize="9"
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    SHA’AH {dayProgression.shaahElapsedDecimal} / 12.0h
+                  </text>
+
+                  {/* Left (Sunrise / Netz) & Right (Sunset / Shkiah) Endpoint Labels */}
+                  <text
+                    x="12"
+                    y="115"
+                    textAnchor="start"
+                    fill="rgba(251, 191, 36, 0.95)"
+                    fontSize="8.5"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="600"
+                  >
+                    ☀ Netz {dayProgression.sunriseFormatted}
+                  </text>
+                  <text
+                    x="208"
+                    y="115"
+                    textAnchor="end"
+                    fill="rgba(165, 180, 252, 0.95)"
+                    fontSize="8.5"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="600"
+                  >
+                    ☾ Shkiah {dayProgression.sunsetFormatted}
+                  </text>
+                </svg>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedZmanId('sunset');
-                  setScrubProgress(getNormalizedTimeT(zmanim.sunset));
-                }}
-                className="text-right hover:text-indigo-300 transition-colors"
-              >
-                <span className="text-indigo-300 font-semibold">100% Shkiah</span> ·{' '}
-                {dayProgression.sunsetFormatted}
-              </button>
+              {/* RIGHT: Linear 12-Sha'ot Zmaniyot Visual Progress Bar & Elapsed/Remaining Breakdown */}
+              <div className="lg:col-span-8 flex flex-col justify-between space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-stone-100">
+                      <Sun className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Daylight Elapsed Progress (Sunrise → Sunset)</span>
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono tabular-nums font-semibold text-[11px]">
+                      {dayProgression.percentExact.toFixed(1)}% Elapsed
+                    </span>
+                    {dayProgression.isBeforeSunrise && (
+                      <span className="text-[11px] font-mono tabular-nums text-indigo-300">
+                        · Pre-Sunrise (Netz in{' '}
+                        {dayProgression.untilSunriseFormatted})
+                      </span>
+                    )}
+                    {dayProgression.isAfterSunset && (
+                      <span className="text-[11px] font-mono tabular-nums text-indigo-300">
+                        · Daylight Complete (Shkiah +
+                        {dayProgression.sinceSunsetFormatted})
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* 3 Compact Telemetry Stat Pills: Elapsed, Remaining, Total Daylight */}
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="px-2.5 py-1.5 rounded-lg bg-stone-950/80 border border-stone-800/90">
+                    <div className="text-[10px] text-stone-400 uppercase tracking-wider">
+                      Elapsed Since Netz
+                    </div>
+                    <div className="text-xs sm:text-sm font-mono tabular-nums font-semibold text-amber-300 mt-0.5">
+                      {dayProgression.elapsedFormatted}
+                    </div>
+                  </div>
+                  <div className="px-2.5 py-1.5 rounded-lg bg-stone-950/80 border border-stone-800/90">
+                    <div className="text-[10px] text-stone-400 uppercase tracking-wider">
+                      Remaining Until Shkiah
+                    </div>
+                    <div className="text-xs sm:text-sm font-mono tabular-nums font-semibold text-stone-100 mt-0.5">
+                      {dayProgression.remainingFormatted}
+                    </div>
+                  </div>
+                  <div className="px-2.5 py-1.5 rounded-lg bg-stone-950/80 border border-stone-800/90">
+                    <div className="text-[10px] text-stone-400 uppercase tracking-wider">
+                      Total Daylight Span
+                    </div>
+                    <div className="text-xs sm:text-sm font-mono tabular-nums font-semibold text-stone-300 mt-0.5">
+                      {dayProgression.totalDaylightFormatted}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Interactive Visual Progress Track with 12 Sha'ot Zmaniyot Ticks & Halachic Milestones */}
+                <div>
+                  <div
+                    className="relative h-4 w-full rounded-full bg-stone-950 border border-stone-800 overflow-visible cursor-pointer group/daybar select-none"
+                    role="progressbar"
+                    aria-label="Daylight progression from sunrise to sunset"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(dayProgression.percentExact)}
+                    onClick={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const clickRatio = Math.max(
+                        0,
+                        Math.min(
+                          1,
+                          (e.clientX - rect.left) / Math.max(1, rect.width)
+                        )
+                      );
+                      const targetTimeMs =
+                        zmanim.sunrise.getTime() +
+                        clickRatio *
+                          (zmanim.sunset.getTime() - zmanim.sunrise.getTime());
+                      setScrubProgress(getNormalizedTimeT(new Date(targetTimeMs)));
+                    }}
+                    title="Click anywhere along the Sunrise-to-Sunset bar to inspect that daylight moment"
+                  >
+                    {/* 12 Proportional Hours (Sha'ot Zmaniyot) Subtle Subdivision Lines */}
+                    <div className="absolute inset-0 rounded-full overflow-hidden pointer-events-none">
+                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((hr) => (
+                        <div
+                          key={hr}
+                          style={{ left: `${(hr / 12) * 100}%` }}
+                          className={`absolute top-0 bottom-0 w-px z-10 ${
+                            hr === 6
+                              ? 'bg-amber-300/60'
+                              : hr === 3 || hr === 4 || hr === 9
+                              ? 'bg-stone-600/80'
+                              : 'bg-stone-800/90'
+                          }`}
+                        />
+                      ))}
+
+                      {/* Illuminated Daylight Fill Bar */}
+                      <div
+                        style={{ width: `${dayProgression.clampedRatio * 100}%` }}
+                        className="h-full rounded-l-full bg-gradient-to-r from-amber-600 via-amber-400 to-yellow-300 transition-[width] duration-300 relative"
+                      />
+                    </div>
+
+                    {/* Milestone Tick Dots along the Bar (Shema 25%, Tefillah 33.3%, Chatzot 50%, M. Gedolah 54.2%, M. Ketanah 79.2%, Plag 89.6%) */}
+                    {dayProgression.milestones.map((ms) => {
+                      const isReached =
+                        dayProgression.percentExact >= ms.pct - 0.2;
+                      return (
+                        <button
+                          key={ms.id}
+                          type="button"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            setSelectedZmanId(ms.id);
+                            setScrubProgress(getNormalizedTimeT(ms.time));
+                          }}
+                          style={{ left: `${ms.pct}%` }}
+                          title={`${ms.label} (${ms.heLabel}) · ${
+                            ms.shaahLabel
+                          } Sha'ah Zmanit (${Math.round(ms.pct)}% of day)`}
+                          className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full border transition-transform hover:scale-125 z-10 ${
+                            isReached
+                              ? 'bg-stone-950 border-yellow-200'
+                              : 'bg-stone-800 border-stone-500 hover:border-amber-400'
+                          }`}
+                        />
+                      );
+                    })}
+
+                    {/* Glowing Active Sun Progress Indicator Thumb */}
+                    <div
+                      style={{ left: `${dayProgression.clampedRatio * 100}%` }}
+                      className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-4.5 h-4.5 rounded-full bg-amber-300 border-2 border-white shadow-[0_0_12px_rgba(251,191,36,0.95)] pointer-events-none z-20 transition-[left] duration-300"
+                    />
+                  </div>
+
+                  {/* Sunrise, Proportional Milestones & Sunset Timestamp Labels Below Track */}
+                  <div className="flex items-center justify-between gap-2 mt-1.5 text-[10px] font-mono tabular-nums text-stone-400">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedZmanId('sunrise');
+                        setScrubProgress(getNormalizedTimeT(zmanim.sunrise));
+                      }}
+                      className="text-left hover:text-amber-300 transition-colors"
+                    >
+                      <span className="text-amber-400 font-semibold">
+                        0% Netz
+                      </span>{' '}
+                      · {dayProgression.sunriseFormatted}
+                    </button>
+
+                    <div className="hidden sm:flex items-center gap-2.5 text-stone-400">
+                      {dayProgression.milestones.map((ms) => (
+                        <button
+                          key={ms.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedZmanId(ms.id);
+                            setScrubProgress(getNormalizedTimeT(ms.time));
+                          }}
+                          className={`hover:text-amber-300 transition-colors ${
+                            selectedZmanId === ms.id
+                              ? 'text-amber-300 font-semibold'
+                              : ''
+                          }`}
+                        >
+                          {ms.label} ({Math.round(ms.pct)}%)
+                        </button>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedZmanId('sunset');
+                        setScrubProgress(getNormalizedTimeT(zmanim.sunset));
+                      }}
+                      className="text-right hover:text-indigo-300 transition-colors"
+                    >
+                      <span className="text-indigo-300 font-semibold">
+                        100% Shkiah
+                      </span>{' '}
+                      · {dayProgression.sunsetFormatted}
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
