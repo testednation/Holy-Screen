@@ -16,6 +16,7 @@ import {
   HelpCircle,
   MapPin,
   Mic,
+  Monitor,
   Moon,
   PieChart,
   Plus,
@@ -24,6 +25,8 @@ import {
   Settings,
   SlidersHorizontal,
   Sun,
+  Tablet,
+  Tv,
   X,
 } from 'lucide-react';
 import {
@@ -352,6 +355,32 @@ function OrahWorkspace() {
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isDayClockFullscreen, setIsDayClockFullscreen] = useState<boolean>(false);
   const [isTimeframeFullscreen, setIsTimeframeFullscreen] = useState<boolean>(false);
+
+  // Display Surface Mode: 'auto' (desktop/responsive), 'tablet' (touch 2-col), 'tv' (10-ft living room / shul monitor)
+  const [displaySurface, setDisplaySurface] = useState<'auto' | 'tablet' | 'tv'>(() => {
+    try {
+      const saved = localStorage.getItem('orah_display_surface_v1');
+      if (saved === 'tablet' || saved === 'tv' || saved === 'auto') {
+        return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return 'auto';
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('orah_display_surface_v1', displaySurface);
+    } catch {
+      // ignore
+    }
+    if (displaySurface === 'auto') {
+      delete document.documentElement.dataset.displayMode;
+    } else {
+      document.documentElement.dataset.displayMode = displaySurface;
+    }
+  }, [displaySurface]);
   const [isTutorialOpen, setIsTutorialOpen] = useState<boolean>(() => {
     try {
       return localStorage.getItem(TUTORIAL_STORAGE_KEY) !== 'true';
@@ -1026,7 +1055,16 @@ function OrahWorkspace() {
       </header>
 
       {/* MAIN WORKSPACE CONTAINER */}
-      <main id="top" className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main
+        id="top"
+        className={`mx-auto transition-[max-width,padding] duration-200 ${
+          displaySurface === 'tv'
+            ? 'max-w-[1760px] tv-overscan-safe px-6 sm:px-10 lg:px-14 py-8'
+            : displaySurface === 'tablet'
+            ? 'max-w-[1120px] px-5 sm:px-7 py-6'
+            : 'max-w-[1440px] 2xl:max-w-[1640px] px-4 sm:px-6 lg:px-8 py-6'
+        }`}
+      >
         {/* Workspace Horizon Context Bar & Secondary Controls */}
         <section className="pb-6 mb-6 border-b border-stone-200/80 dark:border-stone-800">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
@@ -1197,6 +1235,40 @@ function OrahWorkspace() {
                 <Frame className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
                 <span>Timeframe</span>
               </button>
+
+              {/* Device Display Mode Switcher: Auto / Tablet / TV (10-ft) */}
+              <div
+                className="inline-flex items-center rounded-lg bg-white dark:bg-[#14161F] border border-stone-200/90 dark:border-stone-800 p-0.5"
+                role="group"
+                aria-label="Screen size optimization"
+              >
+                {(
+                  [
+                    { id: 'auto', label: 'Desktop', icon: Monitor },
+                    { id: 'tablet', label: 'Tablet', icon: Tablet },
+                    { id: 'tv', label: 'TV', icon: Tv },
+                  ] as const
+                ).map((mode) => {
+                  const Icon = mode.icon;
+                  const active = displaySurface === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => setDisplaySurface(mode.id)}
+                      title={`Switch to ${mode.label} UI optimization`}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                        active
+                          ? 'bg-stone-900 text-white dark:bg-amber-500 dark:text-stone-950 font-semibold'
+                          : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{mode.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
 
               {/* Infographic View Toggle Button */}
               <button
@@ -1743,16 +1815,30 @@ function OrahWorkspace() {
                       },
                     }
               }
-              className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch"
+              className={`grid items-stretch ${
+                displaySurface === 'tv'
+                  ? 'grid-cols-1 xl:grid-cols-2 gap-7'
+                  : displaySurface === 'tablet'
+                  ? 'grid-cols-1 md:grid-cols-2 gap-5'
+                  : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5'
+              }`}
             >
               <AnimatePresence mode="popLayout">
                 {displayedWidgets.map((widget, widgetIndex) => {
                   const colSpanClass =
-                    widget.span === 3
-                      ? 'lg:col-span-3'
+                    displaySurface === 'tv'
+                      ? widget.span >= 2
+                        ? 'xl:col-span-2'
+                        : 'xl:col-span-1'
+                      : displaySurface === 'tablet'
+                      ? widget.span >= 2
+                        ? 'md:col-span-2'
+                        : 'md:col-span-1'
+                      : widget.span === 3
+                      ? 'md:col-span-2 xl:col-span-3'
                       : widget.span === 2
-                      ? 'lg:col-span-2'
-                      : 'lg:col-span-1';
+                      ? 'md:col-span-2 xl:col-span-2'
+                      : 'md:col-span-1 xl:col-span-1';
 
                   const isBeingDragged = draggedWidgetId === widget.id;
                   const isDragTarget =
@@ -1875,9 +1961,9 @@ function OrahWorkspace() {
                           : 'border-stone-200/85 dark:border-stone-800/90'
                       }`}
                     >
-                      {/* Subtle Quick Reorder & Drag Handle in Standard View (top-right corner on hover/focus) */}
+                      {/* Subtle Quick Reorder & Drag Handle in Standard View (top-right corner on hover/focus or always visible on touch/tablet) */}
                       {!isCustomizingLayout && (
-                        <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-0.5 rounded-lg bg-white/90 dark:bg-stone-900/90 border border-stone-200/70 dark:border-stone-800/80 px-1 py-0.5 shadow-2xs opacity-0 group-hover/widget:opacity-100 focus-within:opacity-100 transition-opacity">
+                        <div className="touch-reveal-controls absolute top-2.5 right-2.5 z-10 flex items-center gap-0.5 rounded-lg bg-white/90 dark:bg-stone-900/90 border border-stone-200/70 dark:border-stone-800/80 px-1 py-0.5 shadow-2xs opacity-0 group-hover/widget:opacity-100 focus-within:opacity-100 transition-opacity">
                           <button
                             type="button"
                             disabled={!canMovePrev}
@@ -2034,6 +2120,7 @@ function OrahWorkspace() {
                       {widget.type === 'zmanim' && (
                         <ZmanimWidget
                           zmanim={localizedZmanim}
+                          weather={localizedWeather}
                           selectedDate={selectedDate}
                           onChangeDate={setSelectedDate}
                           shita={shita}
@@ -2046,11 +2133,14 @@ function OrahWorkspace() {
                         <JewishDayClockWidget
                           zmanim={localizedZmanim}
                           parsha={parsha}
+                          weather={localizedWeather}
                           selectedDate={selectedDate}
                           onChangeDate={jumpToSpecificDate}
                           shita={shita}
                           onChangeShita={handleSelectShita}
                           location={location}
+                          displaySurface={displaySurface}
+                          onChangeDisplaySurface={setDisplaySurface}
                           isFullscreen={false}
                           onToggleFullscreen={setIsDayClockFullscreen}
                         />
@@ -2067,6 +2157,8 @@ function OrahWorkspace() {
                           shita={shita}
                           onChangeShita={handleSelectShita}
                           location={location}
+                          displaySurface={displaySurface}
+                          onChangeDisplaySurface={setDisplaySurface}
                           onOpenReader={(ref, title) =>
                             setReaderRef({ ref, title })
                           }
@@ -2344,11 +2436,14 @@ function OrahWorkspace() {
         <JewishDayClockWidget
           zmanim={localizedZmanim}
           parsha={parsha}
+          weather={localizedWeather}
           selectedDate={selectedDate}
           onChangeDate={jumpToSpecificDate}
           shita={shita}
           onChangeShita={handleSelectShita}
           location={location}
+          displaySurface={displaySurface}
+          onChangeDisplaySurface={setDisplaySurface}
           fullscreenOnly
           isFullscreen
           onToggleFullscreen={setIsDayClockFullscreen}
@@ -2367,6 +2462,8 @@ function OrahWorkspace() {
           shita={shita}
           onChangeShita={handleSelectShita}
           location={location}
+          displaySurface={displaySurface}
+          onChangeDisplaySurface={setDisplaySurface}
           onOpenReader={(ref, title) => {
             setIsTimeframeFullscreen(false);
             setReaderRef({ ref, title });

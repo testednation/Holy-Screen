@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Check,
-  CloudSun,
   Flame,
   Frame,
   Maximize2,
@@ -29,6 +28,13 @@ import {
   TefillahNoticeItem,
   calculateDailyTefillahGuide,
 } from '../../services/tefillahService';
+import {
+  CurrentWeatherVisual,
+  VisualIconStyle,
+  ZmanVisualIcon,
+  loadVisualIconStyle,
+  saveVisualIconStyle,
+} from '../CelestialVisuals';
 
 export type TimeframeFinish = 'walnut' | 'matte_black' | 'warm_ivory';
 export type TimeframeOrientation = 'landscape' | 'portrait';
@@ -242,6 +248,8 @@ export interface TimeframeBoardWidgetProps {
   shita: ShitaOpinion;
   onChangeShita: (shita: ShitaOpinion) => void;
   location: LocationConfig;
+  displaySurface?: 'auto' | 'tablet' | 'tv';
+  onChangeDisplaySurface?: (mode: 'auto' | 'tablet' | 'tv') => void;
   onOpenReader: (ref: string, title: string) => void;
   isFullscreen?: boolean;
   fullscreenOnly?: boolean;
@@ -258,18 +266,33 @@ export const TimeframeBoardWidget: React.FC<TimeframeBoardWidgetProps> = ({
   shita,
   onChangeShita,
   location,
+  displaySurface = 'auto',
+  onChangeDisplaySurface,
   onOpenReader,
   isFullscreen = false,
   fullscreenOnly = false,
   onToggleFullscreen,
 }) => {
   const [prefs, setPrefs] = useState<TimeframePrefs>(loadTimeframePrefs);
+  const [visualStyle, setVisualStyle] = useState<VisualIconStyle>(
+    loadVisualIconStyle
+  );
   const [internalFullscreen, setInternalFullscreen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(prefs.homeTitle);
   const [newNoticeDraft, setNewNoticeDraft] = useState('');
   const [now, setNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const onVisualSync = (e: Event) => {
+      const next = (e as CustomEvent<VisualIconStyle>).detail;
+      if (next === 'illustrated' || next === 'emoji') setVisualStyle(next);
+    };
+    window.addEventListener('orah-visual-style-change', onVisualSync);
+    return () =>
+      window.removeEventListener('orah-visual-style-change', onVisualSync);
+  }, []);
 
   const activeFullscreen = fullscreenOnly
     ? true
@@ -694,6 +717,37 @@ export const TimeframeBoardWidget: React.FC<TimeframeBoardWidgetProps> = ({
                       >
                         °{prefs.tempUnit}
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next: VisualIconStyle =
+                            visualStyle === 'illustrated' ? 'emoji' : 'illustrated';
+                          setVisualStyle(next);
+                          saveVisualIconStyle(next);
+                        }}
+                        className={`px-2 py-1 rounded-md border text-[11px] whitespace-nowrap shrink-0 transition-colors ${
+                          visualStyle === 'emoji' ? style.btnActive : style.btnIdle
+                        }`}
+                      >
+                        {visualStyle === 'emoji' ? '🌅 Emoji' : 'Icons'}
+                      </button>
+                      {onChangeDisplaySurface &&
+                        (['auto', 'tablet', 'tv'] as const).map((surf) => (
+                          <button
+                            key={surf}
+                            type="button"
+                            onClick={() => onChangeDisplaySurface(surf)}
+                            className={`px-2 py-1 rounded-md border text-[11px] whitespace-nowrap shrink-0 transition-colors ${
+                              displaySurface === surf ? style.btnActive : style.btnIdle
+                            }`}
+                          >
+                            {surf === 'auto'
+                              ? 'Desktop'
+                              : surf === 'tablet'
+                              ? 'Tablet'
+                              : 'TV'}
+                          </button>
+                        ))}
                     </div>
                   </div>
                 </div>
@@ -770,29 +824,36 @@ export const TimeframeBoardWidget: React.FC<TimeframeBoardWidgetProps> = ({
               {/* Right Cluster: Live Time + Local Weather */}
               <div className="flex items-end sm:items-center gap-4 shrink-0">
                 {prefs.showWeather && weather && (
-                  <div className="text-right">
-                    <div className="flex items-center justify-end gap-1.5">
-                      <CloudSun className={`w-4 h-4 ${style.accentText}`} />
-                      <span
-                        className={`font-semibold tabular-nums ${
-                          fullscreenLayout ? 'text-xl' : 'text-base'
-                        } ${style.textPrimary}`}
-                      >
+                  <div className="flex items-center gap-2.5 text-right">
+                    <CurrentWeatherVisual
+                      weatherCode={weather.weatherCode}
+                      isDay={weather.isDay}
+                      size={fullscreenLayout ? 'lg' : 'md'}
+                      styleMode={visualStyle}
+                    />
+                    <div>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <span
+                          className={`font-semibold tabular-nums ${
+                            fullscreenLayout ? 'text-xl' : 'text-base'
+                          } ${style.textPrimary}`}
+                        >
+                          {prefs.tempUnit === 'F'
+                            ? `${Math.round(weather.currentTempF)}°F`
+                            : `${Math.round(weather.currentTempC)}°C`}
+                        </span>
+                      </div>
+                      <div className={`text-[11px] tabular-nums ${style.textMuted}`}>
+                        {weather.conditionText} · H:
                         {prefs.tempUnit === 'F'
-                          ? `${Math.round(weather.currentTempF)}°F`
-                          : `${Math.round(weather.currentTempC)}°C`}
-                      </span>
-                    </div>
-                    <div className={`text-[11px] tabular-nums ${style.textMuted}`}>
-                      {weather.conditionText} · H:
-                      {prefs.tempUnit === 'F'
-                        ? Math.round(weather.highF)
-                        : Math.round(weather.highC)}
-                      ° L:
-                      {prefs.tempUnit === 'F'
-                        ? Math.round(weather.lowF)
-                        : Math.round(weather.lowC)}
-                      °
+                          ? Math.round(weather.highF)
+                          : Math.round(weather.highC)}
+                        ° L:
+                        {prefs.tempUnit === 'F'
+                          ? Math.round(weather.lowF)
+                          : Math.round(weather.lowC)}
+                        °
+                      </div>
                     </div>
                   </div>
                 )}
@@ -942,15 +1003,23 @@ export const TimeframeBoardWidget: React.FC<TimeframeBoardWidgetProps> = ({
                     <div
                       className={`mb-2.5 rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-2 ${style.surfaceHighlight} ${style.border}`}
                     >
-                      <div className="min-w-0">
-                        <div className={`text-[11px] ${style.textMuted}`}>
-                          Next Zman
-                        </div>
-                        <div className={`text-sm font-semibold truncate ${style.accentText}`}>
-                          {nextZman.titleEn}{' '}
-                          <span className="font-serif font-normal">
-                            · {nextZman.titleHe}
-                          </span>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <ZmanVisualIcon
+                          zmanId={nextZman.id}
+                          category={nextZman.category}
+                          size="md"
+                          styleMode={visualStyle}
+                        />
+                        <div className="min-w-0">
+                          <div className={`text-[11px] ${style.textMuted}`}>
+                            Next Zman
+                          </div>
+                          <div className={`text-sm font-semibold truncate ${style.accentText}`}>
+                            {nextZman.titleEn}{' '}
+                            <span className="font-serif font-normal">
+                              · {nextZman.titleHe}
+                            </span>
+                          </div>
                         </div>
                       </div>
                       <div className="text-right shrink-0 tabular-nums">
@@ -980,7 +1049,13 @@ export const TimeframeBoardWidget: React.FC<TimeframeBoardWidgetProps> = ({
                             isPast ? 'opacity-55' : ''
                           }`}
                         >
-                          <div className="min-w-0 flex items-baseline gap-2">
+                          <div className="min-w-0 flex items-center gap-2">
+                            <ZmanVisualIcon
+                              zmanId={item.id}
+                              category={item.category}
+                              size="sm"
+                              styleMode={visualStyle}
+                            />
                             <span
                               className={`font-medium truncate ${
                                 isNext ? style.accentText : style.textPrimary

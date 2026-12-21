@@ -20,6 +20,7 @@ import {
   ZmanItem,
   ShitaOpinion,
   LocationConfig,
+  WeatherData,
 } from '../../types/dashboard';
 import {
   formatTimeInTz,
@@ -35,9 +36,17 @@ import {
   ProximityAlertSettings,
   AlarmDeliveryMode,
 } from '../ZmanimProximityAlert';
+import {
+  VisualIconStyle,
+  WeatherSunriseStrip,
+  ZmanVisualIcon,
+  loadVisualIconStyle,
+  saveVisualIconStyle,
+} from '../CelestialVisuals';
 
 interface ZmanimWidgetProps {
   zmanim: ZmanimData;
+  weather?: WeatherData | null;
   selectedDate: Date;
   onChangeDate: (newDate: Date) => void;
   shita: ShitaOpinion;
@@ -47,6 +56,7 @@ interface ZmanimWidgetProps {
 
 export const ZmanimWidget: React.FC<ZmanimWidgetProps> = ({
   zmanim,
+  weather = null,
   selectedDate,
   onChangeDate,
   shita,
@@ -55,6 +65,9 @@ export const ZmanimWidget: React.FC<ZmanimWidgetProps> = ({
 }) => {
   const [now, setNow] = useState<Date>(() => new Date());
   const [showAllZmanim, setShowAllZmanim] = useState<boolean>(true);
+  const [visualStyle, setVisualStyle] = useState<VisualIconStyle>(
+    loadVisualIconStyle
+  );
   const [selectedZmanId, setSelectedZmanId] = useState<string | null>(null);
   // Optional interactive time scrubber offset (null = live real-time)
   const [scrubProgress, setScrubProgress] = useState<number | null>(null);
@@ -73,9 +86,15 @@ export const ZmanimWidget: React.FC<ZmanimWidgetProps> = ({
     };
     window.addEventListener(PROXIMITY_ALERTS_UPDATED_EVENT, syncAlerts);
     window.addEventListener('storage', syncAlerts);
+    const syncVisual = (e: Event) => {
+      const next = (e as CustomEvent<VisualIconStyle>).detail;
+      if (next === 'illustrated' || next === 'emoji') setVisualStyle(next);
+    };
+    window.addEventListener('orah-visual-style-change', syncVisual);
     return () => {
       window.removeEventListener(PROXIMITY_ALERTS_UPDATED_EVENT, syncAlerts);
       window.removeEventListener('storage', syncAlerts);
+      window.removeEventListener('orah-visual-style-change', syncVisual);
     };
   }, []);
 
@@ -746,12 +765,30 @@ export const ZmanimWidget: React.FC<ZmanimWidgetProps> = ({
           </div>
         </div>
 
+        {/* Live Weather, Sunrise & Sunset Visual Strip */}
+        <div className="mt-3.5">
+          <WeatherSunriseStrip
+            weather={weather}
+            sunriseFormatted={dayProgression.sunriseFormatted}
+            sunsetFormatted={dayProgression.sunsetFormatted}
+            styleMode={visualStyle}
+          />
+        </div>
+
         {/* CELESTIAL SOLAR HORIZON ARC & TELEMETRY CONSOLE */}
-        <div className="mt-4 rounded-xl bg-stone-950 text-stone-100 p-4 border border-stone-800 relative overflow-hidden">
+        <div className="mt-3.5 rounded-xl bg-stone-950 text-stone-100 p-4 border border-stone-800 relative overflow-hidden">
           {/* Top Metrics Row */}
           <div className="flex flex-wrap items-start justify-between gap-4 pb-3 border-b border-stone-800/80">
             <div>
               <div className="text-xs text-stone-400 flex flex-wrap items-center gap-2">
+                {nextZman && (
+                  <ZmanVisualIcon
+                    zmanId={nextZman.id}
+                    category={nextZman.category}
+                    size="sm"
+                    styleMode={visualStyle}
+                  />
+                )}
                 <span>Next Halachic Milestone</span>
                 <span aria-hidden="true">·</span>
                 <span className="text-amber-400 font-medium">
@@ -1954,34 +1991,66 @@ export const ZmanimWidget: React.FC<ZmanimWidgetProps> = ({
           )}
         </div>
 
-        {/* Filter Bar: All 14 Zmanim vs Essential 6 */}
-        <div className="flex items-center justify-between mt-4 mb-2">
+        {/* Filter Bar: All 14 Zmanim vs Essential 6 + Visual Icon Style */}
+        <div className="flex flex-wrap items-center justify-between gap-2 mt-4 mb-2">
           <div className="flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
             <span>Click any Zman row or arc node to inspect its Halachic calculation</span>
           </div>
-          <div className="flex items-center gap-1 bg-stone-100 dark:bg-stone-800/80 p-0.5 rounded-lg border border-stone-200/70 dark:border-stone-700">
-            <button
-              type="button"
-              onClick={() => setShowAllZmanim(true)}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                showAllZmanim
-                  ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 shadow-xs'
-                  : 'text-stone-600 dark:text-stone-400'
-              }`}
-            >
-              Complete Schedule ({zmanim.items.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowAllZmanim(false)}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                !showAllZmanim
-                  ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 shadow-xs'
-                  : 'text-stone-600 dark:text-stone-400'
-              }`}
-            >
-              Essential (6)
-            </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1 bg-stone-100 dark:bg-stone-800/80 p-0.5 rounded-lg border border-stone-200/70 dark:border-stone-700">
+              <button
+                type="button"
+                onClick={() => {
+                  setVisualStyle('illustrated');
+                  saveVisualIconStyle('illustrated');
+                }}
+                className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  visualStyle === 'illustrated'
+                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 shadow-xs'
+                    : 'text-stone-600 dark:text-stone-400'
+                }`}
+              >
+                Icons
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setVisualStyle('emoji');
+                  saveVisualIconStyle('emoji');
+                }}
+                className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  visualStyle === 'emoji'
+                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 shadow-xs'
+                    : 'text-stone-600 dark:text-stone-400'
+                }`}
+              >
+                🌅 Emoji
+              </button>
+            </div>
+            <div className="flex items-center gap-1 bg-stone-100 dark:bg-stone-800/80 p-0.5 rounded-lg border border-stone-200/70 dark:border-stone-700">
+              <button
+                type="button"
+                onClick={() => setShowAllZmanim(true)}
+                className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  showAllZmanim
+                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 shadow-xs'
+                    : 'text-stone-600 dark:text-stone-400'
+                }`}
+              >
+                Complete Schedule ({zmanim.items.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAllZmanim(false)}
+                className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  !showAllZmanim
+                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 shadow-xs'
+                    : 'text-stone-600 dark:text-stone-400'
+                }`}
+              >
+                Essential (6)
+              </button>
+            </div>
           </div>
         </div>
 
@@ -2019,24 +2088,32 @@ export const ZmanimWidget: React.FC<ZmanimWidgetProps> = ({
                     : 'border-transparent hover:bg-stone-100/60 dark:hover:bg-stone-800/40'
                 }`}
               >
-                <div className="min-w-0 pr-2 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`text-sm font-medium truncate ${
-                        isPast && !isSelected
-                          ? 'text-stone-500 dark:text-stone-400'
-                          : 'text-stone-900 dark:text-stone-100'
-                      }`}
-                    >
-                      {item.titleEn}
-                    </span>
-                    <span className="text-xs text-stone-400 dark:text-stone-500 shrink-0">
-                      · {item.titleHe}
-                    </span>
+                <div className="min-w-0 pr-2 flex-1 flex items-center gap-2.5">
+                  <ZmanVisualIcon
+                    zmanId={item.id}
+                    category={item.category}
+                    size="md"
+                    styleMode={visualStyle}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`text-sm font-medium truncate ${
+                          isPast && !isSelected
+                            ? 'text-stone-500 dark:text-stone-400'
+                            : 'text-stone-900 dark:text-stone-100'
+                        }`}
+                      >
+                        {item.titleEn}
+                      </span>
+                      <span className="text-xs text-stone-400 dark:text-stone-500 shrink-0">
+                        · {item.titleHe}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
+                      {item.description}
+                    </p>
                   </div>
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
-                    {item.description}
-                  </p>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">

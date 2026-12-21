@@ -23,3 +23,56 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* Tablet Display Mode: generous touch targets & touch-friendly controls */
+html[data-display-mode="tablet"] {
+  font-size: 16.5px;
+}
+
+html[data-display-mode="tablet"] button,
+html[data-display-mode="tablet"] [role="tab"] {
+  min-height: 36px;
+}
+
+/* Always reveal widget reorder affordances on touchscreens or explicit tablet mode */
+@media (hover: none) {
+  .touch-reveal-controls {
+    opacity: 0.85 !important;
+  }
+}
+
+html[data-display-mode="tablet"] .touch-reveal-controls {
+  opacity: 0.9 !important;
+}
+
+/* TV (10-Foot Living Room / Shul Monitor) Display Mode */
+html[data-display-mode="tv"] {
+  font-size: 18px;
+}
+
+@media (min-width: 1280px) {
+  html[data-display-mode="tv"] {
+    font-size: 19.5px;
+  }
+}
+
+@media (min-width: 1700px) {
+  html[data-display-mode="tv"] {
+    font-size: 21px;
+  }
+}
+
+/* High-visibility D-pad / TV Remote focus outlines in TV Mode */
+html[data-display-mode="tv"] :focus-visible {
+  outline: 3px solid #f59e0b;
+  outline-offset: 3px;
+  border-radius: 0.65rem;
+}
+
+html[data-display-mode="tv"] .tv-overscan-safe {
+  padding-left: clamp(1.5rem, 3.2vw, 3.5rem);
+  padding-right: clamp(1.5rem, 3.2vw, 3.5rem);
+  padding-top: clamp(1.25rem, 2.5vh, 2.5rem);
+  padding-bottom: clamp(1.25rem, 2.5vh, 2.5rem);
+}
+
