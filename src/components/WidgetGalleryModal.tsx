@@ -39,6 +39,8 @@ const WIDGET_DESCRIPTIONS: Record<string, string> = {
     'Dedicated tabletop & wall-style Jewish Day Clock (inspired by jewishdayclock.com) with room-readable digital clock, seconds toggle, Halachic proportional hours dial, Daily & 7-Day Weekly Zmanim views, EN/HE/Bilingual switch, and Full-Screen Display mode.',
   timeframe_board:
     'Framed digital home Luach display (inspired by buytimeframe.com) with automatic daily Tefillah & liturgical changes (Mashiv HaRuach, V’Tein Tal U’Matar, Tachanun, Ya’aleh V’Yavo, Hallel, Omer), Walnut/Matte Black/Warm Ivory frame finishes, Landscape & Portrait orientations, live weather, household pinboard notices, and Full-Screen Wall Mode.',
+  dedication:
+    'Add and display In Loving Memory (לעילוי נשמת), In Honor (לכבוד), Refuah Sheleimah, or Family Dedications on your dashboard banner, Jewish Day Clock, and Timeframe board.',
   mini_calendar:
     'Interactive Hebrew month Luach displaying Hebrew Gematria & Gregorian dates; click any date to sync Zmanim, Parsha, and Limud.',
   upcoming_holidays:

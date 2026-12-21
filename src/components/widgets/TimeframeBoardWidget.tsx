@@ -35,6 +35,7 @@ import {
   loadVisualIconStyle,
   saveVisualIconStyle,
 } from '../CelestialVisuals';
+import { DedicationBanner } from '../DedicationPanel';
 
 export type TimeframeFinish = 'walnut' | 'matte_black' | 'warm_ivory';
 export type TimeframeOrientation = 'landscape' | 'portrait';
@@ -1114,6 +1115,20 @@ export const TimeframeBoardWidget: React.FC<TimeframeBoardWidgetProps> = ({
                   </div>
                 )}
               </div>
+            </div>
+
+            {/* In Memory / Honor / Dedication Strip inside Frame */}
+            <div className="mt-4 empty:hidden">
+              <DedicationBanner
+                surface={
+                  prefs.finish === 'matte_black'
+                    ? 'clock_dark'
+                    : prefs.finish === 'walnut'
+                    ? 'timeframe_walnut'
+                    : 'clock_light'
+                }
+                compact={!fullscreenLayout}
+              />
             </div>
 
             {/* Full-Screen Footer Bar */}

@@ -15,6 +15,7 @@ import {
   GripVertical,
   HelpCircle,
   MapPin,
+  MessageSquare,
   Mic,
   Monitor,
   Moon,
@@ -97,6 +98,17 @@ import {
   OnboardingTutorialModal,
   TUTORIAL_STORAGE_KEY,
 } from './components/OnboardingTutorialModal';
+import {
+  DedicationBanner,
+  DedicationManagerModal,
+  DedicationWidget,
+  YahrzeitCandleIcon,
+} from './components/DedicationPanel';
+import {
+  FEEDBACK_RECIPIENT_EMAIL,
+  FeedbackForm,
+  FeedbackModal,
+} from './components/FeedbackSection';
 
 const DEFAULT_WIDGETS: WidgetInstance[] = [
   {
@@ -118,6 +130,13 @@ const DEFAULT_WIDGETS: WidgetInstance[] = [
     type: 'timeframe_board',
     title: 'Timeframe · Home Luach & Tefillah Board',
     span: 2,
+    visible: true,
+  },
+  {
+    id: 'w-dedication',
+    type: 'dedication',
+    title: 'In Memory, Honor & Dedication · לעילוי נשמת',
+    span: 1,
     visible: true,
   },
   {
@@ -355,6 +374,8 @@ function OrahWorkspace() {
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isDayClockFullscreen, setIsDayClockFullscreen] = useState<boolean>(false);
   const [isTimeframeFullscreen, setIsTimeframeFullscreen] = useState<boolean>(false);
+  const [isDedicationModalOpen, setIsDedicationModalOpen] = useState<boolean>(false);
+  const [isFeedbackOpen, setIsFeedbackOpen] = useState<boolean>(false);
 
   // Display Surface Mode: 'auto' (desktop/responsive), 'tablet' (touch 2-col), 'tv' (10-ft living room / shul monitor)
   const [displaySurface, setDisplaySurface] = useState<'auto' | 'tablet' | 'tv'>(() => {
@@ -578,6 +599,17 @@ function OrahWorkspace() {
               dcIdx >= 0 ? dcIdx + 1 : 2,
               0,
               timeframeDefault
+            );
+          }
+          if (!nextList.some((w) => w.type === 'dedication')) {
+            const dedicationDefault = DEFAULT_WIDGETS.find(
+              (w) => w.type === 'dedication'
+            )!;
+            const tfIdx = nextList.findIndex((w) => w.type === 'timeframe_board');
+            nextList.splice(
+              tfIdx >= 0 ? tfIdx + 1 : 3,
+              0,
+              dedicationDefault
             );
           }
           return nextList;
@@ -908,6 +940,7 @@ function OrahWorkspace() {
         [
           'jewish_day_clock',
           'timeframe_board',
+          'dedication',
           'mini_calendar',
           'upcoming_holidays',
           'chayenu_daily',
@@ -1038,6 +1071,13 @@ function OrahWorkspace() {
                 {item.label}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => setIsFeedbackOpen(true)}
+              className="py-1 border-b-2 border-transparent hover:text-stone-900 dark:hover:text-stone-200 hover:border-amber-700/60 dark:hover:border-amber-400/60 transition-colors whitespace-nowrap shrink-0"
+            >
+              Feedback
+            </button>
           </nav>
 
           {/* Zone 3: 1 Primary Action */}
@@ -1236,6 +1276,17 @@ function OrahWorkspace() {
                 <span>Timeframe</span>
               </button>
 
+              {/* In Memory / Honor / Dedication Manager Launcher */}
+              <button
+                type="button"
+                onClick={() => setIsDedicationModalOpen(true)}
+                title="Add or edit In Memory, Honor, Refuah Sheleimah, or Family Dedication"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg bg-white dark:bg-[#14161F] border border-stone-200/90 dark:border-stone-800 text-stone-700 dark:text-stone-300 hover:border-amber-600/60 transition-colors whitespace-nowrap shrink-0"
+              >
+                <YahrzeitCandleIcon className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
+                <span>Dedicate</span>
+              </button>
+
               {/* Device Display Mode Switcher: Auto / Tablet / TV (10-ft) */}
               <div
                 className="inline-flex items-center rounded-lg bg-white dark:bg-[#14161F] border border-stone-200/90 dark:border-stone-800 p-0.5"
@@ -1350,6 +1401,18 @@ function OrahWorkspace() {
               >
                 <HelpCircle className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
                 <span>Guide</span>
+              </button>
+
+              {/* Feedback Form Launcher */}
+              <button
+                type="button"
+                onClick={() => setIsFeedbackOpen(true)}
+                title={`Send feedback to ${FEEDBACK_RECIPIENT_EMAIL}`}
+                aria-label="Send Feedback"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg bg-white dark:bg-[#14161F] border border-stone-200/90 dark:border-stone-800 text-stone-700 dark:text-stone-300 hover:border-amber-600/60 transition-colors whitespace-nowrap shrink-0"
+              >
+                <MessageSquare className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
+                <span>Feedback</span>
               </button>
 
               {/* Download / Install Offline App Control */}
@@ -1724,6 +1787,14 @@ function OrahWorkspace() {
                   : location.name}
               </div>
             </div>
+          </div>
+
+          {/* Optional In Memory / Honor / Dedication Banner (renders when active entries exist) */}
+          <div className="mt-4 empty:hidden">
+            <DedicationBanner
+              surface="dashboard"
+              onEditClick={() => setIsDedicationModalOpen(true)}
+            />
           </div>
         </section>
 
@@ -2167,6 +2238,8 @@ function OrahWorkspace() {
                         />
                       )}
 
+                      {widget.type === 'dedication' && <DedicationWidget />}
+
                       {widget.type === 'mini_calendar' && (
                         <MiniCalendarWidget
                           selectedDate={selectedDate}
@@ -2343,28 +2416,73 @@ function OrahWorkspace() {
         </LayoutGroup>
         )}
 
-        {/* Quiet Editorial Footer with Add Widget Affordance */}
-        <footer className="mt-12 pt-6 border-t border-stone-200/80 dark:border-stone-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500 dark:text-stone-400">
-          <div>
-            Orah Personal Luach & Homescreen · Astronomical Zmanim, Sefaria Study & Open-Meteo Forecast
-          </div>
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => setIsSettingsOpen(true)}
-              className="text-stone-600 dark:text-stone-400 hover:text-amber-700 dark:hover:text-amber-400 transition-colors inline-flex items-center gap-1"
-            >
-              <Settings className="w-3.5 h-3.5 text-stone-400" />
-              <span>Export / Import Configuration</span>
-            </button>
-            <span className="text-stone-300 dark:text-stone-700">·</span>
-            <button
-              type="button"
-              onClick={() => setIsGalleryOpen(true)}
-              className="text-amber-700 dark:text-amber-400 hover:underline font-medium"
-            >
-              + Add or Configure Widgets ({widgets.filter((w) => w.visible).length} active)
-            </button>
+        {/* Editorial Footer with Built-In Feedback Form */}
+        <footer
+          id="feedback"
+          className="mt-12 pt-8 pb-6 border-t border-stone-200/80 dark:border-stone-800"
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left Column: Editorial Identity & Workspace Actions */}
+            <div className="lg:col-span-5 space-y-4">
+              <div>
+                <div className="text-base font-semibold tracking-tight font-display text-stone-900 dark:text-stone-100">
+                  Orah · אורה
+                </div>
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 leading-relaxed max-w-md">
+                  Personal Luach & Homescreen · Astronomical Zmanim, Sefaria Study & Open-Meteo Forecast. Have a suggestion, Halachic question, or widget request? Share it directly below.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-stone-500 dark:text-stone-400">
+                <button
+                  type="button"
+                  onClick={() => setIsSettingsOpen(true)}
+                  className="text-stone-600 dark:text-stone-400 hover:text-amber-700 dark:hover:text-amber-400 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
+                >
+                  <Settings className="w-3.5 h-3.5 text-stone-400" />
+                  <span>Export / Import Configuration</span>
+                </button>
+                <span aria-hidden="true" className="text-stone-300 dark:text-stone-700">·</span>
+                <button
+                  type="button"
+                  onClick={() => setIsGalleryOpen(true)}
+                  className="text-amber-700 dark:text-amber-400 hover:underline font-medium whitespace-nowrap"
+                >
+                  + Add or Configure Widgets ({widgets.filter((w) => w.visible).length} active)
+                </button>
+              </div>
+            </div>
+
+            {/* Right Column: Compact Direct Feedback Form */}
+            <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#14161F] border border-stone-200/90 dark:border-stone-800 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2">
+                  <MessageSquare className="w-4 h-4 text-amber-700 dark:text-amber-400" />
+                  <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                    Share Feedback
+                  </h2>
+                </div>
+                <span className="text-xs text-stone-500 dark:text-stone-400">
+                  Sent to{' '}
+                  <a
+                    href={`mailto:${FEEDBACK_RECIPIENT_EMAIL}`}
+                    className="font-mono text-stone-700 dark:text-stone-300 hover:text-amber-700 dark:hover:text-amber-400 transition-colors"
+                  >
+                    {FEEDBACK_RECIPIENT_EMAIL}
+                  </a>
+                </span>
+              </div>
+
+              <FeedbackForm
+                compact
+                context={{
+                  location,
+                  shita,
+                  displaySurface,
+                  language: lang,
+                }}
+              />
+            </div>
           </div>
         </footer>
       </main>
@@ -2473,6 +2591,24 @@ function OrahWorkspace() {
           onToggleFullscreen={setIsTimeframeFullscreen}
         />
       )}
+
+      {/* In Memory / Honor / Dedication Manager Modal */}
+      <DedicationManagerModal
+        isOpen={isDedicationModalOpen}
+        onClose={() => setIsDedicationModalOpen(false)}
+      />
+
+      {/* Feedback Modal (triggered from Header / Toolbar) */}
+      <FeedbackModal
+        isOpen={isFeedbackOpen}
+        onClose={() => setIsFeedbackOpen(false)}
+        context={{
+          location,
+          shita,
+          displaySurface,
+          language: lang,
+        }}
+      />
 
       {/* Offline Status Toast Indicator */}
       <OfflineIndicator />

@@ -347,6 +347,7 @@ export type BuiltinWidgetType =
   | 'zmanim'
   | 'jewish_day_clock'
   | 'timeframe_board'
+  | 'dedication'
   | 'mini_calendar'
   | 'upcoming_holidays'
   | 'chayenu_daily'

@@ -31,6 +31,7 @@ import {
   loadVisualIconStyle,
   saveVisualIconStyle,
 } from '../CelestialVisuals';
+import { DedicationBanner } from '../DedicationPanel';
 
 export type ClockLanguageMode = 'bilingual' | 'en' | 'he';
 export type ClockDisplayTheme = 'obsidian' | 'daylight' | 'night_dim';
@@ -1563,6 +1564,14 @@ export const JewishDayClockWidget: React.FC<JewishDayClockWidgetProps> = ({
             </div>
           </div>
         )}
+      </div>
+
+      {/* In Memory / Honor / Dedication Footer Strip (shown when active) */}
+      <div className="mt-4 empty:hidden">
+        <DedicationBanner
+          surface={prefs.displayTheme === 'daylight' ? 'clock_light' : 'clock_dark'}
+          compact={!fullscreenLayout}
+        />
       </div>
 
       {/* Full-Screen Footer Status Bar */}
