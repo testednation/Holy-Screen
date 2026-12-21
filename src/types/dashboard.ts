@@ -345,6 +345,7 @@ export interface DailyShiurLogEntry {
 
 export type BuiltinWidgetType =
   | 'zmanim'
+  | 'jewish_day_clock'
   | 'mini_calendar'
   | 'upcoming_holidays'
   | 'chayenu_daily'

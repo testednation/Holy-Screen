@@ -401,6 +401,7 @@ const WIDGET_TITLE_TRANSLATIONS: Record<
   en: {},
   fr: {
     zmanim: 'Zmanim Halakhiques & Horizon Solaire',
+    jewish_day_clock: 'Horloge Juive du Jour · שעון זמני היום',
     mini_calendar: 'Mini Calendrier · Louah Mensuel Hébraïque',
     upcoming_holidays: 'Prochaines Fêtes · Compte à Rebours',
     hayom_yom: 'HaYom Yom · לוח היום יום',
@@ -423,6 +424,7 @@ const WIDGET_TITLE_TRANSLATIONS: Record<
   },
   es: {
     zmanim: 'Zmanim Halájicos y Horizonte Solar',
+    jewish_day_clock: 'Reloj Judío del Día · שעון זמני היום',
     mini_calendar: 'Mini Calendario · Luaj Mensual Hebreo',
     upcoming_holidays: 'Próximas Festividades · Cuenta Regresiva',
     chayenu_daily: 'Chayenu Estudio Diario · חיינו',
@@ -445,6 +447,7 @@ const WIDGET_TITLE_TRANSLATIONS: Record<
   },
   ru: {
     zmanim: 'Галахические Зманим и Солнечный Горизонт',
+    jewish_day_clock: 'Еврейские Часы Дня · שעון זמני היום',
     mini_calendar: 'Мини-Календарь · Еврейский Месяц',
     upcoming_holidays: 'Ближайшие Праздники · Обратный Отсчёт',
     chayenu_daily: 'Хаейну Ежедневная Учёба · חיינו',

@@ -35,6 +35,8 @@ interface WidgetGalleryModalProps {
 const WIDGET_DESCRIPTIONS: Record<string, string> = {
   zmanim:
     'Interactive SVG Celestial Horizon Arc, live countdown to next Zman, and 14 Halachic times (GRA, Magen Avraham, Baal HaTanya).',
+  jewish_day_clock:
+    'Dedicated tabletop & wall-style Jewish Day Clock (inspired by jewishdayclock.com) with room-readable digital clock, seconds toggle, Halachic proportional hours dial, Daily & 7-Day Weekly Zmanim views, EN/HE/Bilingual switch, and Full-Screen Display mode.',
   mini_calendar:
     'Interactive Hebrew month Luach displaying Hebrew Gematria & Gregorian dates; click any date to sync Zmanim, Parsha, and Limud.',
   upcoming_holidays:

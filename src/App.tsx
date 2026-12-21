@@ -9,6 +9,7 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Compass,
   GripVertical,
   HelpCircle,
@@ -47,6 +48,7 @@ import {
   searchCitiesGeocode,
 } from './services/weatherService';
 import { ZmanimWidget } from './components/widgets/ZmanimWidget';
+import { JewishDayClockWidget } from './components/widgets/JewishDayClockWidget';
 import { MiniCalendarWidget } from './components/widgets/MiniCalendarWidget';
 import { UpcomingHolidaysWidget } from './components/widgets/UpcomingHolidaysWidget';
 import { HaYomYomWidget } from './components/widgets/HaYomYomWidget';
@@ -96,6 +98,13 @@ const DEFAULT_WIDGETS: WidgetInstance[] = [
     id: 'w-zmanim',
     type: 'zmanim',
     title: 'Halachic Zmanim & Solar Horizon',
+    span: 2,
+    visible: true,
+  },
+  {
+    id: 'w-jewish-day-clock',
+    type: 'jewish_day_clock',
+    title: 'Jewish Day Clock · שעון זמני היום',
     span: 2,
     visible: true,
   },
@@ -332,6 +341,7 @@ function OrahWorkspace() {
   const [isCustomizingLayout, setIsCustomizingLayout] = useState<boolean>(false);
   const [isGalleryOpen, setIsGalleryOpen] = useState<boolean>(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+  const [isDayClockFullscreen, setIsDayClockFullscreen] = useState<boolean>(false);
   const [isTutorialOpen, setIsTutorialOpen] = useState<boolean>(() => {
     try {
       return localStorage.getItem(TUTORIAL_STORAGE_KEY) !== 'true';
@@ -507,6 +517,17 @@ function OrahWorkspace() {
               chIdx >= 0 ? chIdx + 1 : 5,
               0,
               shiurimDefault
+            );
+          }
+          if (!nextList.some((w) => w.type === 'jewish_day_clock')) {
+            const dayClockDefault = DEFAULT_WIDGETS.find(
+              (w) => w.type === 'jewish_day_clock'
+            )!;
+            const zmIdx = nextList.findIndex((w) => w.type === 'zmanim');
+            nextList.splice(
+              zmIdx >= 0 ? zmIdx + 1 : 1,
+              0,
+              dayClockDefault
             );
           }
           return nextList;
@@ -745,6 +766,7 @@ function OrahWorkspace() {
           ...w,
           visible: [
             'zmanim',
+            'jewish_day_clock',
             'mini_calendar',
             'upcoming_holidays',
             'chayenu_daily',
@@ -770,6 +792,7 @@ function OrahWorkspace() {
           ...w,
           visible: [
             'zmanim',
+            'jewish_day_clock',
             'mini_calendar',
             'upcoming_holidays',
             'chayenu_daily',
@@ -798,6 +821,7 @@ function OrahWorkspace() {
       return active.filter((w) =>
         [
           'zmanim',
+          'jewish_day_clock',
           'mini_calendar',
           'upcoming_holidays',
           'prayer_direction',
@@ -829,6 +853,7 @@ function OrahWorkspace() {
     if (navView === 'shabbat') {
       return active.filter((w) =>
         [
+          'jewish_day_clock',
           'mini_calendar',
           'upcoming_holidays',
           'chayenu_daily',
@@ -1124,6 +1149,17 @@ function OrahWorkspace() {
               >
                 <Mic className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
                 <span>Sefaria Voice Search</span>
+              </button>
+
+              {/* Full-Screen Jewish Day Clock Display Launcher */}
+              <button
+                type="button"
+                onClick={() => setIsDayClockFullscreen(true)}
+                title="Open Full-Screen Jewish Day Clock Wall / Desk Display"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg bg-white dark:bg-[#14161F] border border-stone-200/90 dark:border-stone-800 text-stone-700 dark:text-stone-300 hover:border-amber-600/60 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Clock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
+                <span>Day Clock</span>
               </button>
 
               {/* Infographic View Toggle Button */}
@@ -1970,6 +2006,20 @@ function OrahWorkspace() {
                         />
                       )}
 
+                      {widget.type === 'jewish_day_clock' && (
+                        <JewishDayClockWidget
+                          zmanim={localizedZmanim}
+                          parsha={parsha}
+                          selectedDate={selectedDate}
+                          onChangeDate={jumpToSpecificDate}
+                          shita={shita}
+                          onChangeShita={handleSelectShita}
+                          location={location}
+                          isFullscreen={false}
+                          onToggleFullscreen={setIsDayClockFullscreen}
+                        />
+                      )}
+
                       {widget.type === 'mini_calendar' && (
                         <MiniCalendarWidget
                           selectedDate={selectedDate}
@@ -2233,6 +2283,22 @@ function OrahWorkspace() {
           })
         }
       />
+
+      {/* Full-Screen Dedicated Jewish Day Clock Display Mode */}
+      {isDayClockFullscreen && (
+        <JewishDayClockWidget
+          zmanim={localizedZmanim}
+          parsha={parsha}
+          selectedDate={selectedDate}
+          onChangeDate={jumpToSpecificDate}
+          shita={shita}
+          onChangeShita={handleSelectShita}
+          location={location}
+          fullscreenOnly
+          isFullscreen
+          onToggleFullscreen={setIsDayClockFullscreen}
+        />
+      )}
 
       {/* Offline Status Toast Indicator */}
       <OfflineIndicator />
